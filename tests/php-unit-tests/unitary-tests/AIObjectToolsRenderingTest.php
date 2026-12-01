@@ -38,8 +38,8 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 	 * A tag set must reach the model as the same JSON array the core REST/JSON
 	 * export produces (AttributeTagSet::GetForJSON), never as a ", "-joined
 	 * string. Deliberately includes a tag containing a space, the case that
-	 * made the old rendering ambiguous, and an assertion for the empty set,
-	 * which used to cast to a single space (#85, Case 3).
+	 * made the old rendering ambiguous; the empty set, which used to cast to
+	 * a single space, has its own sibling test below (#85, Case 3).
 	 */
 	public function testTagSetRenderingIsRestConsistentJsonArray(): void
 	{
@@ -67,6 +67,27 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 			"get_attribute() did not render the tag set as a JSON array, got: $sRendered");
 		static::assertSame(['network', 'priority high'], $aDecoded,
 			'The rendered tags must be the tag codes, unsorted-by-rendering, boundaries preserved.');
+	}
+
+	/**
+	 * An empty tag set renders as a JSON empty array: a legitimate value that
+	 * survives screening, distinct from the single space it used to cast to
+	 * (#85, Case 3) and from '' (withheld credential).
+	 */
+	public function testEmptyTagSetRendersAsJsonEmptyArray(): void
+	{
+		if (!MetaModel::IsValidClass('FAQ')) {
+			static::markTestSkipped('FAQ class (itop-faq-light) not present in this datamodel.');
+		}
+
+		// CreateObjectWithTagSet() sets no tag, so the tag set stays empty.
+		$oFaq = $this->CreateObjectWithTagSet();
+
+		$oTools = new AIObjectTools();
+		$oTools->setContext($oFaq);
+
+		static::assertSame('[]', $oTools->get_attribute('domains'),
+			"An empty tag set must render as '[]', not ' ' (the value it used to cast to, #85 Case 3).");
 	}
 
 	/**
