@@ -42,11 +42,29 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface
 	private $iMaxTokens;
 
 	/**
+	 * Whether LLPhant marks the system prompt and the tool definitions with an
+	 * ephemeral cache breakpoint (Anthropic prompt caching). Configurable
+	 * through the 'prompt_caching' entry of ai_engine.configuration (#89);
+	 * off by default, so an unconfigured installation sends exactly what it
+	 * sent before.
+	 *
+	 * @var bool $bPromptCaching
+	 */
+	private $bPromptCaching;
+
+	/**
 	 * @inheritDoc
 	 */
-	public function __construct(string $url, string $apiKey, string $model, array $aModelOptions = [], int $iMaxTokens = 4096)
-	{
+	public function __construct(
+		string $url,
+		string $apiKey,
+		string $model,
+		array $aModelOptions = [],
+		int $iMaxTokens = 4096,
+		bool $bPromptCaching = false
+	) {
 		$this->iMaxTokens = $iMaxTokens;
+		$this->bPromptCaching = $bPromptCaching;
 		parent::__construct($url, $apiKey, $model, $aModelOptions);
 	}
 
@@ -89,7 +107,18 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface
 			);
 		}
 
-		return new self($url, $apiKey, $model, $aModelOptions, (int) $iMaxTokens);
+		// Opt-in and off by default: a dependency bump must not change what is
+		// sent to the model, and older Anthropic models may reject cache_control
+		// outright. Only a real boolean is accepted — 'true' as a string is a
+		// configuration mistake and must fail loudly, like model_options.
+		$bPromptCaching = $configuration['prompt_caching'] ?? false;
+		if (!is_bool($bPromptCaching)) {
+			throw new AIConfigurationException(
+				'ai_engine.configuration: prompt_caching must be a boolean, got: '.var_export($bPromptCaching, true)
+			);
+		}
+
+		return new self($url, $apiKey, $model, $aModelOptions, (int) $iMaxTokens, $bPromptCaching);
 	}
 
 	/**
@@ -140,14 +169,16 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface
 	 */
 	protected function createChatInstance(): ChatInterface
 	{
-		// maxTokens is configurable through the 'max_tokens' setting (#86);
-		// the base URL is passed explicitly since the LLPhant 1.10 upgrade (#83).
+		// maxTokens is configurable through the 'max_tokens' setting (#86),
+		// prompt caching through 'prompt_caching' (#89); the base URL is passed
+		// explicitly since the LLPhant 1.10 upgrade (#83).
 		$oConfig = new AnthropicConfig(
 			$this->model,
 			$this->iMaxTokens,
 			$this->aModelOptions,
 			$this->apiKey,
-			url: $this->url === '' ? null : $this->url
+			url: $this->url === '' ? null : $this->url,
+			promptCaching: $this->bPromptCaching
 		);
 		$oChat = new AnthropicChat($oConfig);
 		return $oChat;

@@ -147,6 +147,21 @@ Provider specifics:
         'max_tokens' => 16384,
 ```
 
+**Anthropic prompt caching** is a separate opt-in switch, off by default (#89). With `'prompt_caching' => true`, LLPhant marks the system prompt and the tool definitions with an ephemeral cache breakpoint so Anthropic reuses the cached prefix across requests instead of reprocessing it:
+
+```php
+'itomig-ai-base' => array(
+    'ai_engine.name' => 'AnthropicAI',
+    'ai_engine.configuration' => array(
+        'api_key' => '***',
+        'model' => 'claude-3-5-sonnet-latest',
+        'prompt_caching' => true,
+    ),
+),
+```
+
+It is off by default for three reasons: a dependency bump must not change what is sent to the model, older Anthropic models may reject `cache_control` outright, and cached tokens are billed differently from fresh input tokens — whether it pays off depends on the deployment's prompt size and call rate. Only a real boolean is accepted; any other value raises a configuration error. Anthropic only caches prefixes longer than a model-specific minimum, and the cache pays off only for conversations that repeat the same system prompt and tools.
+
 - **Ollama**: numeric model parameters must be nested under the `options` key of the Ollama chat API, so they are configured as `'options' => array('num_ctx' => 16384, 'temperature' => 0.4)`. Top-level Ollama request fields (`template`, `keep_alive`, ...) are direct `model_options` entries.
 
 
@@ -730,6 +745,7 @@ If adding additional response processing, add it to the `AIBaseHelper` class.
 ### 26.4.0 (TBD)
 
 **New:**
+- Optional Anthropic prompt caching (#89): the `prompt_caching` entry of `ai_engine.configuration` (boolean, default `false`) enables LLPhant's ephemeral `cache_control` breakpoints on the system prompt and the tool definitions. Off by default — an unconfigured installation sends exactly what it sent before. Anthropic-specific; the other engines have no equivalent setting.
 - `AIObjectTools::IsAttributeSafeForAI(DBObject $oObject, string $sAttCode): bool` — a `public static` single authority for credential filtering, for extensions building AI prompts from attribute lists. Resolves external fields to their final attribute definition (so a field pointing at a password on another class is recognized) and returns whether the value may be included in a prompt. Complements `GetFilteredAttributeValues()` (which reads *values*) with a check-only variant for callers that filter *lists* of attribute codes.
 
 ### 26.3.0 (TBD)
