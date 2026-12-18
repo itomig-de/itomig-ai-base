@@ -14,11 +14,18 @@
  * entries with the back-reference to the host object skipped, and arrays of
  * tag codes.
  *
+ * Regression coverage for #93: the credential filter must also apply inside
+ * link-set entries — a credential-bearing attribute of the linked class (or
+ * an external field pointing at one) is rendered as '*****', like the core's
+ * SanitizeTrait::SanitizeFieldIfSensitive() does for REST output.
+ *
  * @license     http://opensource.org/licenses/AGPL-3.0
  */
 
 namespace Itomig\iTop\AiBase\Test;
 
+use AttributeExternalField;
+use AttributeLinkedSet;
 use Combodo\iTop\Test\UnitTest\ItopDataTestCase;
 use Itomig\iTop\Extension\AIBase\Helper\AIObjectTools;
 use MetaModel;
@@ -27,6 +34,27 @@ use ormTagSet;
 class AIObjectToolsRenderingTest extends ItopDataTestCase
 {
 	const CREATE_TEST_ORG = true;
+
+	/**
+	 * UNQUALIFIED, exactly as AIObjectTools::SENSITIVE_ATTRIBUTE_TYPES has them.
+	 *
+	 * The attribute classes moved namespace between iTop versions: in 3.2.x they
+	 * are global (AttributePassword), in 3.3 they live in
+	 * Combodo\iTop\Core\AttributeDefinition. The unqualified names resolve on
+	 * both (see sources/alias.php); a fully qualified 3.3 name matches nothing
+	 * on 3.2 and would make every test here skip silently.
+	 */
+	private const SENSITIVE_TYPES = [
+		'AttributePassword',
+		'AttributeEncryptedString',
+		'AttributeOneWayPassword',
+	];
+
+	/**
+	 * Deliberately recognisable. If this string ever turns up in a log, a prompt
+	 * or a test report, it is obvious where it came from and that it is not real.
+	 */
+	private const PROBE = 'DUMMY-NOT-A-REAL-SECRET-c7f21a';
 
 	protected function setUp(): void
 	{
@@ -146,5 +174,255 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		$aFiltered = AIObjectTools::GetFilteredAttributeValues($oTicket, array('functionalcis_list'));
 		static::assertSame('[]', $aFiltered['functionalcis_list'],
 			"An empty link set must render as '[]' so that callers can tell it apart from a withheld value.");
+	}
+
+	public function sensitiveTypeProvider(): array
+	{
+		$aCases = [];
+		foreach (self::SENSITIVE_TYPES as $sType) {
+			$aCases[$sType] = [$sType];
+		}
+
+		return $aCases;
+	}
+
+	/**
+	 * A credential-bearing attribute on the LINKED class must be withheld inside
+	 * the link-set entry: rendered as '*****', never as its value (#93). The
+	 * top-level filter in ResolveFilteredAttributeValue() does not reach nested
+	 * values — MakeResultValueAsArray() iterates the linked class's attributes
+	 * itself.
+	 *
+	 * The fixture is DISCOVERED from the datamodel (see
+	 * findLinkSetWithLinkedAttributeOfType()): stock models have no link set
+	 * whose linked class carries a credential-bearing attribute, so the test
+	 * skips there; a custom extension datamodel that has one is exercised.
+	 * Nothing is written to the database — the filter decides on attribute
+	 * definitions, so an in-memory link set exercises the same code path
+	 * (see AIObjectToolsTest's class doc for the same reasoning).
+	 *
+	 * AttributeOneWayPassword is covered for completeness: its unfiltered
+	 * GetForJSON() already yields '*****' (ormPassword::__toString()), so the
+	 * regression signal comes from AttributePassword and AttributeEncryptedString.
+	 *
+	 * @dataProvider sensitiveTypeProvider
+	 */
+	public function testLinkSetEntryWithholdsCredentialBearingLinkedAttribute(string $sType): void
+	{
+		$aFixture = $this->findLinkSetWithLinkedAttributeOfType($sType);
+		if ($aFixture === null) {
+			static::markTestSkipped(
+				"No link set whose linked class carries an $sType attribute in this "
+				.'datamodel — the nested credential filter needs a custom extension to be exercised.');
+		}
+		[$sHostClass, $sLnkAttCode, $sLinkedClass, $sSensitiveAttCode] = $aFixture;
+
+		$oHost = MetaModel::NewObject($sHostClass);
+		$oLinked = MetaModel::NewObject($sLinkedClass);
+		$oLinked->Set($sSensitiveAttCode, self::PROBE);
+		$oHost->Get($sLnkAttCode)->AddItem($oLinked);
+
+		$aFiltered = AIObjectTools::GetFilteredAttributeValues($oHost, [$sLnkAttCode]);
+		static::assertArrayHasKey($sLnkAttCode, $aFiltered);
+		$sJson = $aFiltered[$sLnkAttCode];
+		static::assertNotSame('', $sJson,
+			'A rendered link set must never collide with the top-level "withheld credential" marker.');
+
+		$aDecoded = json_decode($sJson, true);
+		static::assertIsArray($aDecoded,
+			"GetFilteredAttributeValues() did not render the link set as a JSON array, got: $sJson");
+		static::assertCount(1, $aDecoded);
+		static::assertArrayHasKey($sSensitiveAttCode, $aDecoded[0],
+			"The credential-bearing attribute $sLinkedClass::$sSensitiveAttCode was dropped instead of masked.");
+		static::assertSame('*****', $aDecoded[0][$sSensitiveAttCode],
+			"A link-set entry leaked $sLinkedClass::$sSensitiveAttCode ($sType). "
+			.'Nested credential-bearing attributes must be masked like the core REST export does.');
+		static::assertStringNotContainsString(self::PROBE, $sJson,
+			"The probe value for $sLinkedClass::$sSensitiveAttCode ($sType) appears in the rendered link set.");
+		// Control: the rest of the entry is still rendered normally — a filter
+		// that withheld the whole entry would pass the assertions above.
+		static::assertSame($oLinked->GetKey(), $aDecoded[0]['id'],
+			'Non-credential parts of the link entry must still be rendered.');
+
+		// Both entry points go through the same rendering; assert get_attribute()
+		// returns the same masked JSON as GetFilteredAttributeValues().
+		$oTools = new AIObjectTools();
+		$oTools->setContext($oHost);
+		static::assertSame($sJson, $oTools->get_attribute($sLnkAttCode));
+	}
+
+	/**
+	 * An AttributeExternalField inside a linked object that points at a
+	 * credential-bearing attribute is resolved before the check and masked with
+	 * '*****' too (#93) — the same rule the core's SanitizeTrait applies to the
+	 * external-field case of a link set. Discovered from the datamodel, skipped
+	 * when no such combination exists.
+	 */
+	public function testLinkSetEntryWithholdsExternalFieldPointingAtCredential(): void
+	{
+		$aFixture = $this->findLinkSetWithExternalFieldToSensitive();
+		if ($aFixture === null) {
+			static::markTestSkipped(
+				'No link set whose linked class has an AttributeExternalField pointing at a '
+				.'credential-bearing attribute in this datamodel — the nested external-field '
+				.'filter needs a custom extension to be exercised.');
+		}
+		[$sHostClass, $sLnkAttCode, $sLinkedClass, $sExtFieldAttCode, $sExtKeyAttCode, $sTargetClass, $sTargetAttCode] = $aFixture;
+
+		// External fields are read-only; the value comes from the target object.
+		// Setting the external key to the target object initializes the dependent
+		// external fields from it (DBObject::Set) — no database involved.
+		$oRemote = MetaModel::NewObject($sTargetClass);
+		$oRemote->Set($sTargetAttCode, self::PROBE);
+
+		$oHost = MetaModel::NewObject($sHostClass);
+		$oLinked = MetaModel::NewObject($sLinkedClass);
+		$oLinked->Set($sExtKeyAttCode, $oRemote);
+		$oHost->Get($sLnkAttCode)->AddItem($oLinked);
+
+		$aFiltered = AIObjectTools::GetFilteredAttributeValues($oHost, [$sLnkAttCode]);
+		static::assertArrayHasKey($sLnkAttCode, $aFiltered);
+		$sJson = $aFiltered[$sLnkAttCode];
+
+		$aDecoded = json_decode($sJson, true);
+		static::assertIsArray($aDecoded,
+			"GetFilteredAttributeValues() did not render the link set as a JSON array, got: $sJson");
+		static::assertCount(1, $aDecoded);
+		static::assertArrayHasKey($sExtFieldAttCode, $aDecoded[0],
+			"The external field $sLinkedClass::$sExtFieldAttCode was dropped instead of masked.");
+		static::assertSame('*****', $aDecoded[0][$sExtFieldAttCode],
+			"A link-set entry leaked $sLinkedClass::$sExtFieldAttCode, whose target "
+			."$sTargetClass::$sTargetAttCode is credential-bearing.");
+		static::assertStringNotContainsString(self::PROBE, $sJson,
+			"The probe value behind $sLinkedClass::$sExtFieldAttCode appears in the rendered link set.");
+	}
+
+	// ---------------------------------------------------------------- Helpers
+
+	/**
+	 * First concrete host class with a link set whose linked class carries a
+	 * direct attribute of the given credential-bearing type, excluding the
+	 * back-reference to the host object (which the renderer skips anyway).
+	 *
+	 * @param string $sType Unqualified attribute class name (see SENSITIVE_TYPES).
+	 * @return array{0: string, 1: string, 2: string, 3: string}|null
+	 *         host class, link-set attribute code, linked class, sensitive attribute code
+	 */
+	private function findLinkSetWithLinkedAttributeOfType(string $sType): ?array
+	{
+		foreach (MetaModel::GetClasses() as $sHostClass) {
+			if (MetaModel::IsAbstract($sHostClass)) {
+				continue;
+			}
+			foreach (MetaModel::ListAttributeDefs($sHostClass) as $sLnkAttCode => $oLnkAttDef) {
+				if (!($oLnkAttDef instanceof AttributeLinkedSet)) {
+					continue;
+				}
+				$sLinkedClass = $oLnkAttDef->GetLinkedClass();
+				if (MetaModel::IsAbstract($sLinkedClass)) {
+					continue;
+				}
+				$sExtKeyToMe = $oLnkAttDef->GetExtKeyToMe();
+				foreach (MetaModel::ListAttributeDefs($sLinkedClass) as $sSensitiveAttCode => $oAttDef) {
+					if ($sSensitiveAttCode == $sExtKeyToMe) {
+						continue;
+					}
+					if ($oAttDef instanceof $sType) {
+						return [$sHostClass, $sLnkAttCode, $sLinkedClass, $sSensitiveAttCode];
+					}
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * First concrete host class with a link set whose linked class has an
+	 * AttributeExternalField directly pointing at a credential-bearing
+	 * attribute on another class. External fields resolving to the host object
+	 * itself are excluded — the renderer skips them as back-references.
+	 *
+	 * @return array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string, 6: string}|null
+	 *         host class, link-set attribute code, linked class, external field code,
+	 *         external key code, concrete target class, target attribute code
+	 */
+	private function findLinkSetWithExternalFieldToSensitive(): ?array
+	{
+		foreach (MetaModel::GetClasses() as $sHostClass) {
+			if (MetaModel::IsAbstract($sHostClass)) {
+				continue;
+			}
+			foreach (MetaModel::ListAttributeDefs($sHostClass) as $sLnkAttCode => $oLnkAttDef) {
+				if (!($oLnkAttDef instanceof AttributeLinkedSet)) {
+					continue;
+				}
+				$sLinkedClass = $oLnkAttDef->GetLinkedClass();
+				if (MetaModel::IsAbstract($sLinkedClass)) {
+					continue;
+				}
+				$sExtKeyToMe = $oLnkAttDef->GetExtKeyToMe();
+				foreach (MetaModel::ListAttributeDefs($sLinkedClass) as $sExtFieldAttCode => $oExtFieldAttDef) {
+					if (!($oExtFieldAttDef instanceof AttributeExternalField)) {
+						continue;
+					}
+					if ($oExtFieldAttDef->GetKeyAttCode() == $sExtKeyToMe) {
+						continue;
+					}
+					$sTargetClass = $oExtFieldAttDef->GetTargetClass();
+					$sTargetAttCode = $oExtFieldAttDef->GetExtAttCode();
+					try {
+						$oTargetAttDef = MetaModel::GetAttributeDef($sTargetClass, $sTargetAttCode);
+					} catch (\Exception $e) {
+						continue;
+					}
+					$bSensitive = false;
+					foreach (self::SENSITIVE_TYPES as $sType) {
+						if ($oTargetAttDef instanceof $sType) {
+							$bSensitive = true;
+							break;
+						}
+					}
+					if (!$bSensitive) {
+						continue;
+					}
+					$sConcreteTargetClass = $this->findConcreteTargetClass($sTargetClass, $sTargetAttCode);
+					if ($sConcreteTargetClass === null) {
+						continue;
+					}
+					return [
+						$sHostClass,
+						$sLnkAttCode,
+						$sLinkedClass,
+						$sExtFieldAttCode,
+						$oExtFieldAttDef->GetKeyAttCode(),
+						$sConcreteTargetClass,
+						$sTargetAttCode,
+					];
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * The class to instantiate for the target of an external field: the target
+	 * class itself if concrete, otherwise the first concrete child class that
+	 * carries the attribute (e.g. OAuthClient::client_secret is declared on the
+	 * abstract OAuthClient and inherited by OAuthClientAzure).
+	 */
+	private function findConcreteTargetClass(string $sTargetClass, string $sTargetAttCode): ?string
+	{
+		if (!MetaModel::IsAbstract($sTargetClass)) {
+			return $sTargetClass;
+		}
+		foreach (MetaModel::EnumChildClasses($sTargetClass) as $sChildClass) {
+			if (!MetaModel::IsAbstract($sChildClass) && MetaModel::IsValidAttCode($sChildClass, $sTargetAttCode)) {
+				return $sChildClass;
+			}
+		}
+
+		return null;
 	}
 }
