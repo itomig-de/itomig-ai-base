@@ -1,7 +1,7 @@
 <?php
 /**
  * Tests for the REST-consistent rendering of non-scalar attribute values
- * (link sets, tag sets) through AIObjectTools.
+ * (link sets, tag sets, case logs) through AIObjectTools.
  *
  * Regression coverage for #85:
  *  - link sets used to come out as '' (ormLinkSet casts to ''), which any
@@ -19,6 +19,11 @@
  * an external field pointing at one) is rendered as '*****', like the core's
  * SanitizeTrait::SanitizeFieldIfSensitive() does for REST output.
  *
+ * Regression coverage for #71:
+ *  - case logs used to come out as the raw log text (ormCaseLog::__toString(),
+ *    "==========" separators) or '' when the log was empty — the latter again
+ *    indistinguishable from a withheld credential.
+ *
  * @license     http://opensource.org/licenses/AGPL-3.0
  */
 
@@ -29,6 +34,7 @@ use AttributeLinkedSet;
 use Combodo\iTop\Test\UnitTest\ItopDataTestCase;
 use Itomig\iTop\Extension\AIBase\Helper\AIObjectTools;
 use MetaModel;
+use ormCaseLog;
 use ormTagSet;
 
 class AIObjectToolsRenderingTest extends ItopDataTestCase
@@ -424,5 +430,98 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		}
 
 		return null;
+	}
+
+	/**
+	 * A case log must reach the model as the same structure the core REST/JSON
+	 * export produces (AttributeCaseLog::GetForJSON → ormCaseLog::GetForJSON):
+	 * {"entries": [...]} ascending by date, each entry carrying date,
+	 * user_login, user_id, message and message_html. Holds both a plain-text
+	 * and an HTML entry so both formats are covered (#71).
+	 */
+	public function testCaseLogRenderingIsRestConsistentEntriesInAscendingOrder(): void
+	{
+		$oCaseLog = new ormCaseLog();
+		// AddLogEntryFromJSON() prepends, so adding the newer entry first leaves
+		// the older one as the last index entry — the fixture for ascending order.
+		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
+			'date' => '2026-01-02 10:30:00',
+			'user_login' => 'Administrator',
+			'user_id' => 1,
+			'format' => ormCaseLog::ENUM_FORMAT_HTML,
+			'message' => '<p>Agent reply with <b>markup</b></p>',
+		))));
+		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
+			'date' => '2026-01-01 09:00:00',
+			'user_login' => 'Administrator',
+			'user_id' => 1,
+			'format' => ormCaseLog::ENUM_FORMAT_TEXT,
+			'message' => 'Plain text entry',
+		))));
+
+		$oTicket = $this->CreateUserRequest(71, array('public_log' => $oCaseLog));
+
+		$aFiltered = AIObjectTools::GetFilteredAttributeValues($oTicket, array('public_log'));
+		static::assertArrayHasKey('public_log', $aFiltered);
+		static::assertNotSame('', $aFiltered['public_log'],
+			'A rendered case log must never collide with the "withheld credential" marker (#71).');
+		static::assertStringNotContainsString('==========', $aFiltered['public_log'],
+			'The raw log text with its separators must not leak through (#71).');
+
+		$aDecoded = json_decode($aFiltered['public_log'], true);
+		static::assertIsArray($aDecoded);
+		static::assertSame(array('entries'), array_keys($aDecoded));
+		$aEntries = $aDecoded['entries'];
+		static::assertCount(2, $aEntries);
+
+		static::assertSame('2026-01-01 09:00:00', $aEntries[0]['date'], 'Entries must be ordered ascending by date.');
+		static::assertSame('Administrator', $aEntries[0]['user_login']);
+		static::assertSame(1, (int) $aEntries[0]['user_id']);
+		static::assertSame('Plain text entry', $aEntries[0]['message']);
+		static::assertStringContainsString('Plain text entry', $aEntries[0]['message_html']);
+
+		static::assertSame('2026-01-02 10:30:00', $aEntries[1]['date']);
+		static::assertSame('Administrator', $aEntries[1]['user_login']);
+		static::assertSame(1, (int) $aEntries[1]['user_id']);
+		static::assertStringContainsString('Agent reply with', $aEntries[1]['message']);
+		static::assertStringNotContainsString('<b>', $aEntries[1]['message'], 'message is the plain-text rendering.');
+		static::assertStringContainsString('<b>markup</b>', $aEntries[1]['message_html']);
+
+		foreach ($aEntries as $aEntry) {
+			foreach (array('date', 'user_login', 'user_id', 'message', 'message_html') as $sField) {
+				static::assertArrayHasKey($sField, $aEntry);
+			}
+		}
+	}
+
+	/**
+	 * An empty case log renders as {"entries":[]}: a legitimate value that
+	 * survives screening, distinct from '' (withheld) — the old string cast
+	 * returned '' for an empty log (#71).
+	 */
+	public function testEmptyCaseLogRendersAsEntriesObject(): void
+	{
+		$oTicket = $this->CreateUserRequest(72);
+
+		$aFiltered = AIObjectTools::GetFilteredAttributeValues($oTicket, array('public_log'));
+		static::assertSame('{"entries":[]}', $aFiltered['public_log'],
+			'An empty case log must render as {"entries":[]}, not \'\' (#71).');
+	}
+
+	/**
+	 * describe_object() reports a case log as type 'CaseLog' (MapAttributeType),
+	 * not as the generic 'String' it fell through to before.
+	 */
+	public function testDescribeObjectReportsCaseLogType(): void
+	{
+		$oTicket = $this->CreateUserRequest(73);
+
+		$oTools = new AIObjectTools();
+		$oTools->setContext($oTicket);
+		$aSchema = json_decode($oTools->describe_object(), true);
+
+		static::assertIsArray($aSchema);
+		static::assertArrayHasKey('public_log', $aSchema['attributes']);
+		static::assertSame('CaseLog', $aSchema['attributes']['public_log']['type']);
 	}
 }

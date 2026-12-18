@@ -391,6 +391,8 @@ Convenience helper that returns the broad default tool set: all always-available
 - **It filters by attribute *type*, so a secret stored in a plain text attribute is not caught.** `OAuthClient::token` and `::refresh_token` are `AttributeText` and hold live OAuth tokens — those still reach the model. There is no way for a type-based filter to know better; if a context class keeps secrets in string or text attributes, do not pass that class as context.
 - **It is not an authorisation check.** No `UserRights` verification takes place, so the tools read whatever the context object exposes regardless of the current user's attribute permissions. Do not pass an object the user should not be able to read.
 
+**Non-scalar attribute types are rendered REST-consistently.** For `AttributeTagSet`, `AttributeLinkedSet` (incl. indirect), `AttributeCaseLog` and `AttributeCustomFields`, `get_attribute()` / `GetFilteredAttributeValues()` return the same JSON structure the core REST/JSON export produces (`GetForJSON()`): tag sets as an array of tag codes (`[]` when empty), link sets as an array of per-link entries, custom fields as `{"template_id": …, "values": {…}}`, and case logs as `{"entries": […]}` — ascending by date, each entry with `date`, `user_login`, `user_id`, `message` and `message_html`; an empty case log gives `{"entries": []}`, never `''`. Since #71 an empty `''` from these readers means, and only means, credential-bearing — it never stands in for an empty value. `describe_object()` reports a case log as type `CaseLog`.
+
 **Reading several attributes outside of tool-calling?** Use `AIObjectTools::GetFilteredAttributeValues(DBObject $oObject, ?array $aAttCodes = null): array` rather than `MetaModel::ListAttributeDefs()` + `Get()` in a loop. It applies the exact same credential filter as `get_attribute()` — sharing the check means a consumer collecting multiple attributes for a display panel or a hand-built prompt cannot reintroduce the leak by forgetting to filter. Deliberately **not** a public `IsSensitiveAttribute()` — that would still leave every caller responsible for remembering to call it. `GetFilteredAttributeValues()` is a `public static` method, so it can be called without an `AIObjectTools` instance or object context:
 
 ```php
@@ -731,6 +733,9 @@ If adding additional response processing, add it to the `AIBaseHelper` class.
 
 **New:**
 - `AIObjectTools::IsAttributeSafeForAI(DBObject $oObject, string $sAttCode): bool` — a `public static` single authority for credential filtering, for extensions building AI prompts from attribute lists. Resolves external fields to their final attribute definition (so a field pointing at a password on another class is recognized) and returns whether the value may be included in a prompt. Complements `GetFilteredAttributeValues()` (which reads *values*) with a check-only variant for callers that filter *lists* of attribute codes.
+
+**Fixed:**
+- #71: `GetFilteredAttributeValues()` / `get_attribute()` lost the structure of `AttributeCaseLog` attributes (e.g. `public_log` on `UserRequest`): the value came out as the raw log text with `==========` separators, or `''` when the log was empty — colliding with the withheld-credential marker. Case logs now render via `GetForJSON()` as the REST/JSON export does: `{"entries": [...]}` ascending by date, each entry with `date`, `user_login`, `user_id`, `message` and `message_html`; an empty log renders as `{"entries":[]}`. `MapAttributeType()` reports the type as `CaseLog`. Complements #87 (tag sets, link sets) and #93 (credential filter inside link-set entries).
 
 ### 26.3.0 (TBD)
 
