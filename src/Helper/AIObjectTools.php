@@ -22,6 +22,7 @@
 
 namespace Itomig\iTop\Extension\AIBase\Helper;
 
+use AttributeCaseLog;
 use AttributeCustomFields;
 use AttributeEnum;
 use AttributeExternalField;
@@ -187,11 +188,18 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	 * empty string resp. a lossy ", "-join — and collapsed into the same value
 	 * callers use to recognize withheld credentials (#85).
 	 *
+	 * Case logs (AttributeCaseLog) render like the REST/JSON export: {"entries":
+	 * [...]}, ascending by date, each entry carrying date, user_login, user_id,
+	 * message and message_html. An empty log renders as {"entries":[]}, never
+	 * '' (which would read as withheld). Before #71 the string cast returned the
+	 * raw log text with "==========" separators, or '' when the log was empty.
+	 *
 	 * @param DBObject $oObject The object to read the attribute from.
 	 * @param string $sAttCode The attribute code. Must be valid for $oObject's class.
 	 * @return string The attribute value. Renderable structures are returned as
-	 *                JSON strings ('[]' for an empty link set, NOT ''). An empty
-	 *                string means — and only means — credential-bearing.
+	 *                JSON strings ('[]' for an empty link set, '{"entries":[]}'
+	 *                for an empty case log, NOT ''). An empty string means — and
+	 *                only means — credential-bearing.
 	 * @throws \Exception if $sAttCode is not a valid attribute of $oObject's class.
 	 */
 	private static function ResolveFilteredAttributeValue(DBObject $oObject, string $sAttCode): string
@@ -266,6 +274,18 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 		// would produce, with the back-references to the host object skipped.
 		if ($oAttDef instanceof AttributeLinkedSet) {
 			return self::EncodeAsJSON(self::MakeResultValueAsArray($oObject, $sAttCode));
+		}
+
+		// Case logs (AttributeCaseLog, e.g. public_log on UserRequest): Get() yields
+		// an ormCaseLog whose __toString() returns the raw log text with
+		// "==========" separators, or '' when the log is empty — indistinguishable
+		// from a withheld credential (#71). GetForJSON() is what the core's own
+		// REST/JSON export uses (ObjectResult::MakeResultValue → AttributeCaseLog::
+		// GetForJSON → ormCaseLog::GetForJSON), so the model receives
+		// {"entries": [...]} ascending by date, each with date, user_login,
+		// user_id, message and message_html; an empty log gives {"entries":[]}.
+		if ($oAttDef instanceof AttributeCaseLog) {
+			return self::EncodeAsJSON($oAttDef->GetForJSON($oObject->Get($sAttCode)));
 		}
 
 		return (string) $oObject->Get($sAttCode);
@@ -559,6 +579,7 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 			$oAttDef instanceof \AttributeExternalKey => 'ExternalKey',
 			$oAttDef instanceof \AttributeExternalField => 'ExternalField',
 			$oAttDef instanceof AttributeCustomFields => 'CustomFields',
+			$oAttDef instanceof AttributeCaseLog => 'CaseLog',
 			$oAttDef instanceof \AttributeEnum => 'Enum',
 			$oAttDef instanceof \AttributeBoolean => 'Boolean',
 			$oAttDef instanceof \AttributeInteger => 'Integer',
