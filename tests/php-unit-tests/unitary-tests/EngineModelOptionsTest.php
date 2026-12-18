@@ -137,6 +137,57 @@ class EngineModelOptionsTest extends ItopTestCase
 		));
 	}
 
+	/**
+	 * Prompt caching is opt-in (#89): without the setting the chat instance
+	 * must keep LLPhant's default (off), so an unconfigured installation
+	 * sends exactly what it sent before.
+	 */
+	public function testAnthropicPromptCachingIsOffByDefault(): void
+	{
+		$oEngine = AnthropicAIEngine::GetEngine(array(
+			'model' => 'claude-3-5-sonnet-latest',
+			'api_key' => 'test-api-key',
+		));
+
+		static::assertFalse(
+			$this->getChatProperty($oEngine, AnthropicChat::class, AnthropicChat::class, 'promptCaching'),
+			'prompt caching must be off unless explicitly enabled.'
+		);
+	}
+
+	/**
+	 * The setting reaches the chat instance, which is where LLPhant reads it
+	 * from to place the cache_control breakpoints.
+	 */
+	public function testAnthropicPromptCachingIsConfigurable(): void
+	{
+		$oEngine = AnthropicAIEngine::GetEngine(array(
+			'model' => 'claude-3-5-sonnet-latest',
+			'api_key' => 'test-api-key',
+			'prompt_caching' => true,
+		));
+
+		static::assertTrue(
+			$this->getChatProperty($oEngine, AnthropicChat::class, AnthropicChat::class, 'promptCaching'),
+			'prompt_caching must reach the Anthropic chat instance.'
+		);
+	}
+
+	/**
+	 * Only a real boolean is accepted; a string such as 'true' is a
+	 * configuration mistake and must fail loudly, not silently enable or
+	 * disable caching.
+	 */
+	public function testAnthropicPromptCachingRejectsNonBooleanValues(): void
+	{
+		static::expectException(AIConfigurationException::class);
+		AnthropicAIEngine::GetEngine(array(
+			'model' => 'claude-3-5-sonnet-latest',
+			'api_key' => 'test-api-key',
+			'prompt_caching' => 'true',
+		));
+	}
+
 	private function getChatModelOptions(object $oEngine, string $sChatClass, string $sPropertyClass): array
 	{
 		return $this->getChatProperty($oEngine, $sChatClass, $sPropertyClass, 'modelOptions');
