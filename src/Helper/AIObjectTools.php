@@ -130,6 +130,18 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	];
 
 	/**
+	 * Placeholder a credential-bearing value is replaced with inside nested
+	 * structures (link-set entries).
+	 *
+	 * '*****' is what the core's REST SanitizeTrait::SanitizeFieldIfSensitive()
+	 * writes for sensitive fields, and — unlike '' — it is unambiguous next to
+	 * an attribute that is merely empty. The top-level paths (get_attribute(),
+	 * GetFilteredAttributeValues()) keep their documented '' marker; see the
+	 * class doc and ResolveFilteredAttributeValue().
+	 */
+	private const WITHHELD_VALUE = '*****';
+
+	/**
 	 * Get an attribute value from the current object.
 	 *
 	 * Credential-bearing attributes return an empty string rather than their value —
@@ -192,9 +204,7 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 		// its own type says nothing about it: MailInboxOAuth::client_secret is an
 		// AttributeExternalField whose target on OAuthClient is an AttributePassword.
 		// Without resolving, the filter would wave the secret straight through.
-		if ($oAttDef instanceof AttributeExternalField) {
-			$oAttDef = $oAttDef->GetFinalAttDef();
-		}
+		$oAttDef = self::ResolveExternalField($oAttDef);
 
 		if (self::IsSensitiveAttribute($oAttDef)) {
 			// Info rather than Debug: an operator should see a blocked credential
@@ -334,6 +344,17 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 					}
 
 					$aLnkValues[$sLnkAttCode] = self::MakeResultValueAsArray($oLnk, $sLnkAttCode);
+					// The linked object may carry a credential-bearing attribute
+					// itself (or an external field pointing at one). The top-level
+					// filter in ResolveFilteredAttributeValue() does not run for
+					// nested values, so it has to be repeated here — the same check
+					// the core's SanitizeTrait::SanitizeFieldIfSensitive() applies
+					// to REST output. Masked with '*****' like the core does: a
+					// visible mask, unambiguous next to an empty attribute value.
+					$oLnkAttDef = self::ResolveExternalField($oLnkAttDef);
+					if (self::IsSensitiveAttribute($oLnkAttDef)) {
+						$aLnkValues[$sLnkAttCode] = self::WITHHELD_VALUE;
+					}
 				}
 				$value[] = $aLnkValues;
 			}
@@ -462,6 +483,27 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	}
 
 	/**
+	 * Resolves an AttributeExternalField to its final attribute definition.
+	 *
+	 * An external field carries the value of an attribute on another class and
+	 * its own type says nothing about it (MailInboxOAuth::client_secret is an
+	 * AttributeExternalField whose target on OAuthClient is an AttributePassword).
+	 * Anything that checks sensitivity must look at the resolved definition.
+	 *
+	 * @param \AttributeDefinition $oAttDef The attribute definition to resolve.
+	 * @return \AttributeDefinition The final definition (unchanged if not an
+	 *                               external field).
+	 */
+	private static function ResolveExternalField(\AttributeDefinition $oAttDef): \AttributeDefinition
+	{
+		if ($oAttDef instanceof AttributeExternalField) {
+			return $oAttDef->GetFinalAttDef();
+		}
+
+		return $oAttDef;
+	}
+
+	/**
 	 * Whether an attribute's value must be withheld from the model.
 	 *
 	 * @param \AttributeDefinition $oAttDef The attribute definition to check. Must
@@ -501,11 +543,7 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	{
 		$oAttDef = MetaModel::GetAttributeDef(get_class($oObject), $sAttCode);
 
-		if ($oAttDef instanceof AttributeExternalField) {
-			$oAttDef = $oAttDef->GetFinalAttDef();
-		}
-
-		return !self::IsSensitiveAttribute($oAttDef);
+		return !self::IsSensitiveAttribute(self::ResolveExternalField($oAttDef));
 	}
 
 	/**
