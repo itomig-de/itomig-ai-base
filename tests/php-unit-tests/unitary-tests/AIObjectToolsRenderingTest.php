@@ -433,31 +433,20 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 	}
 
 	/**
-	 * A case log must reach the model as the same structure the core REST/JSON
-	 * export produces (AttributeCaseLog::GetForJSON → ormCaseLog::GetForJSON):
-	 * {"entries": [...]} ascending by date, each entry carrying date,
-	 * user_login, user_id, message and message_html. Holds both a plain-text
-	 * and an HTML entry so both formats are covered (#71).
+	 * A case log reaches the model as {"entries": [...]} ascending by date,
+	 * each entry carrying date, user_login, user_id and exactly ONE message
+	 * field — the core REST/JSON shape (AttributeCaseLog::GetForJSON →
+	 * ormCaseLog::GetForJSON) reduced to a single representation (#71).
+	 *
+	 * Default representation is HTML (inline images are only referenced from
+	 * the HTML). Holds a plain-text and an HTML entry so both entry formats are
+	 * covered; the plain-text entry's message is the TextToHtml() form (a
+	 * string containing the text, not asserting exact markup), the HTML entry's
+	 * message keeps its markup.
 	 */
 	public function testCaseLogRenderingIsRestConsistentEntriesInAscendingOrder(): void
 	{
-		$oCaseLog = new ormCaseLog();
-		// AddLogEntryFromJSON() prepends, so adding the newer entry first leaves
-		// the older one as the last index entry — the fixture for ascending order.
-		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
-			'date' => '2026-01-02 10:30:00',
-			'user_login' => 'Administrator',
-			'user_id' => 1,
-			'format' => ormCaseLog::ENUM_FORMAT_HTML,
-			'message' => '<p>Agent reply with <b>markup</b></p>',
-		))));
-		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
-			'date' => '2026-01-01 09:00:00',
-			'user_login' => 'Administrator',
-			'user_id' => 1,
-			'format' => ormCaseLog::ENUM_FORMAT_TEXT,
-			'message' => 'Plain text entry',
-		))));
+		$oCaseLog = $this->CreateTwoEntryCaseLog();
 
 		$oTicket = $this->CreateUserRequest(71, array('public_log' => $oCaseLog));
 
@@ -477,21 +466,66 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		static::assertSame('2026-01-01 09:00:00', $aEntries[0]['date'], 'Entries must be ordered ascending by date.');
 		static::assertSame('Administrator', $aEntries[0]['user_login']);
 		static::assertSame(1, (int) $aEntries[0]['user_id']);
-		static::assertSame('Plain text entry', $aEntries[0]['message']);
-		static::assertStringContainsString('Plain text entry', $aEntries[0]['message_html']);
+		static::assertStringContainsString('Plain text entry', $aEntries[0]['message'],
+			'Default (html) rendering carries the TextToHtml() form of a plain-text entry.');
 
 		static::assertSame('2026-01-02 10:30:00', $aEntries[1]['date']);
 		static::assertSame('Administrator', $aEntries[1]['user_login']);
 		static::assertSame(1, (int) $aEntries[1]['user_id']);
-		static::assertStringContainsString('Agent reply with', $aEntries[1]['message']);
-		static::assertStringNotContainsString('<b>', $aEntries[1]['message'], 'message is the plain-text rendering.');
-		static::assertStringContainsString('<b>markup</b>', $aEntries[1]['message_html']);
+		static::assertStringContainsString('<b>markup</b>', $aEntries[1]['message'],
+			'Default (html) rendering keeps the HTML markup of an HTML entry.');
 
 		foreach ($aEntries as $aEntry) {
-			foreach (array('date', 'user_login', 'user_id', 'message', 'message_html') as $sField) {
-				static::assertArrayHasKey($sField, $aEntry);
-			}
+			static::assertSame(array('date', 'user_login', 'user_id', 'message'), array_keys($aEntry),
+				'Exactly one message representation per entry — no message_html alongside it.');
 		}
+	}
+
+	/**
+	 * With ai_caselog_format = 'text' the single message field carries the
+	 * plain-text form: the HTML entry is converted (utils::HtmlToText()), the
+	 * plain-text entry stays as written.
+	 */
+	public function testCaseLogRenderingInTextFormatCarriesPlainText(): void
+	{
+		$oTicket = $this->CreateUserRequest(74, array('public_log' => $this->CreateTwoEntryCaseLog()));
+
+		utils::GetConfig()->SetModuleSetting(
+			'itomig-ai-base',
+			AIObjectTools::SETTING_CASE_LOG_FORMAT,
+			AIObjectTools::CASE_LOG_FORMAT_TEXT
+		);
+
+		$aFiltered = AIObjectTools::GetFilteredAttributeValues($oTicket, array('public_log'));
+		$aDecoded = json_decode($aFiltered['public_log'], true);
+		$aEntries = $aDecoded['entries'] ?? array();
+		static::assertCount(2, $aEntries);
+
+		static::assertSame('Plain text entry', $aEntries[0]['message']);
+		static::assertStringContainsString('Agent reply with', $aEntries[1]['message']);
+		static::assertStringNotContainsString('<b>', $aEntries[1]['message'],
+			'message must be the plain-text rendering when ai_caselog_format is text.');
+
+		foreach ($aEntries as $aEntry) {
+			static::assertSame(array('date', 'user_login', 'user_id', 'message'), array_keys($aEntry));
+		}
+	}
+
+	/**
+	 * The format setting: default html, explicit html/text accepted
+	 * (case-insensitive, trimmed), unknown or non-string values fall back to
+	 * the default instead of breaking the read.
+	 */
+	public function testResolveCaseLogFormat(): void
+	{
+		static::assertSame('html', AIObjectTools::ResolveCaseLogFormat(null));
+		static::assertSame('html', AIObjectTools::ResolveCaseLogFormat(''));
+		static::assertSame('html', AIObjectTools::ResolveCaseLogFormat('html'));
+		static::assertSame('text', AIObjectTools::ResolveCaseLogFormat('text'));
+		static::assertSame('text', AIObjectTools::ResolveCaseLogFormat(' Text '));
+		static::assertSame('html', AIObjectTools::ResolveCaseLogFormat('markdown'));
+		static::assertSame('html', AIObjectTools::ResolveCaseLogFormat(42));
+		static::assertSame('html', AIObjectTools::ResolveCaseLogFormat(array('text')));
 	}
 
 	/**
@@ -523,5 +557,31 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		static::assertIsArray($aSchema);
 		static::assertArrayHasKey('public_log', $aSchema['attributes']);
 		static::assertSame('CaseLog', $aSchema['attributes']['public_log']['type']);
+	}
+
+	/**
+	 * A case log with two entries — a plain-text one and an HTML one — added
+	 * newest first so the older entry ends up last in the index (the fixture
+	 * for ascending output order).
+	 */
+	private function CreateTwoEntryCaseLog(): ormCaseLog
+	{
+		$oCaseLog = new ormCaseLog();
+		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
+			'date' => '2026-01-02 10:30:00',
+			'user_login' => 'Administrator',
+			'user_id' => 1,
+			'format' => ormCaseLog::ENUM_FORMAT_HTML,
+			'message' => '<p>Agent reply with <b>markup</b></p>',
+		))));
+		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
+			'date' => '2026-01-01 09:00:00',
+			'user_login' => 'Administrator',
+			'user_id' => 1,
+			'format' => ormCaseLog::ENUM_FORMAT_TEXT,
+			'message' => 'Plain text entry',
+		))));
+
+		return $oCaseLog;
 	}
 }

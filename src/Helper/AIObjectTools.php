@@ -30,6 +30,7 @@ use AttributeExternalKey;
 use AttributeLinkedSet;
 use AttributeTagSet;
 use DBObject;
+use ormCaseLog;
 use ormCustomFieldsValue;
 use IssueLog;
 use Itomig\iTop\Extension\AIBase\Contracts\iAIContextAwareToolProvider;
@@ -143,6 +144,31 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	private const WITHHELD_VALUE = '*****';
 
 	/**
+	 * Module setting that selects which representation of a case-log entry is
+	 * handed to the model: 'html' (default) or 'text'.
+	 *
+	 * The core's REST/JSON export carries every entry twice — 'message' (plain
+	 * text) and 'message_html' (HTML) — which is the same content in two forms
+	 * and doubles the prompt size for no benefit. Inline images, however, are
+	 * only referenced from the HTML, so 'html' is the default: it is the richer
+	 * and more faithful rendering. 'text' is for models or gateways that are
+	 * better served by plain text.
+	 */
+	public const SETTING_CASE_LOG_FORMAT = 'ai_caselog_format';
+
+	/** Value of SETTING_CASE_LOG_FORMAT: render the HTML representation. */
+	public const CASE_LOG_FORMAT_HTML = 'html';
+
+	/** Value of SETTING_CASE_LOG_FORMAT: render the plain-text representation. */
+	public const CASE_LOG_FORMAT_TEXT = 'text';
+
+	/**
+	 * Default of SETTING_CASE_LOG_FORMAT. HTML, because inline images are only
+	 * linked from the HTML representation.
+	 */
+	public const DEFAULT_CASE_LOG_FORMAT = self::CASE_LOG_FORMAT_HTML;
+
+	/**
 	 * Get an attribute value from the current object.
 	 *
 	 * Credential-bearing attributes return an empty string rather than their value —
@@ -188,10 +214,12 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	 * empty string resp. a lossy ", "-join — and collapsed into the same value
 	 * callers use to recognize withheld credentials (#85).
 	 *
-	 * Case logs (AttributeCaseLog) render like the REST/JSON export: {"entries":
-	 * [...]}, ascending by date, each entry carrying date, user_login, user_id,
-	 * message and message_html. An empty log renders as {"entries":[]}, never
-	 * '' (which would read as withheld). Before #71 the string cast returned the
+	 * Case logs (AttributeCaseLog) render like the REST/JSON export reduced to
+	 * one message representation per entry: {"entries": [...]}, ascending by
+	 * date, each entry carrying date, user_login, user_id and message — HTML by
+	 * default, plain text via the ai_caselog_format setting (see
+	 * MakeCaseLogValue()). An empty log renders as {"entries":[]}, never ''
+	 * (which would read as withheld). Before #71 the string cast returned the
 	 * raw log text with "==========" separators, or '' when the log was empty.
 	 *
 	 * @param DBObject $oObject The object to read the attribute from.
@@ -279,13 +307,14 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 		// Case logs (AttributeCaseLog, e.g. public_log on UserRequest): Get() yields
 		// an ormCaseLog whose __toString() returns the raw log text with
 		// "==========" separators, or '' when the log is empty — indistinguishable
-		// from a withheld credential (#71). GetForJSON() is what the core's own
-		// REST/JSON export uses (ObjectResult::MakeResultValue → AttributeCaseLog::
-		// GetForJSON → ormCaseLog::GetForJSON), so the model receives
+		// from a withheld credential (#71). The structure comes from GetForJSON()
+		// (ObjectResult::MakeResultValue → AttributeCaseLog::GetForJSON →
+		// ormCaseLog::GetForJSON) and is reduced to ONE message representation
+		// per entry (see MakeCaseLogValue()), so the model receives
 		// {"entries": [...]} ascending by date, each with date, user_login,
-		// user_id, message and message_html; an empty log gives {"entries":[]}.
+		// user_id and message; an empty log gives {"entries":[]}.
 		if ($oAttDef instanceof AttributeCaseLog) {
-			return self::EncodeAsJSON($oAttDef->GetForJSON($oObject->Get($sAttCode)));
+			return self::EncodeAsJSON(self::MakeCaseLogValue($oObject->Get($sAttCode), self::GetCaseLogFormat()));
 		}
 
 		return (string) $oObject->Get($sAttCode);
@@ -308,6 +337,94 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 		$sJson = json_encode($aData, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 
 		return ($sJson === false) ? 'null' : $sJson;
+	}
+
+	/**
+	 * Resolves the configured case-log representation.
+	 *
+	 * Pure function over the raw setting value, so it is unit-testable without
+	 * an iTop runtime. Unknown or invalid values fall back to the default
+	 * (HTML) with a warning instead of failing the read: a misconfiguration
+	 * must not break the AI tools.
+	 *
+	 * @param mixed $mConfigured The raw setting value (null when unset).
+	 * @return string CASE_LOG_FORMAT_HTML or CASE_LOG_FORMAT_TEXT.
+	 */
+	public static function ResolveCaseLogFormat(mixed $mConfigured): string
+	{
+		if ($mConfigured === null || $mConfigured === '') {
+			return self::DEFAULT_CASE_LOG_FORMAT;
+		}
+
+		if (is_string($mConfigured)) {
+			$sNormalized = strtolower(trim($mConfigured));
+			if ($sNormalized === self::CASE_LOG_FORMAT_HTML || $sNormalized === self::CASE_LOG_FORMAT_TEXT) {
+				return $sNormalized;
+			}
+		}
+
+		IssueLog::Warning(
+			__METHOD__ . ": invalid value for '" . self::SETTING_CASE_LOG_FORMAT . "', using default '"
+			. self::DEFAULT_CASE_LOG_FORMAT . "'",
+			AIBaseHelper::MODULE_CODE
+		);
+
+		return self::DEFAULT_CASE_LOG_FORMAT;
+	}
+
+	/**
+	 * Returns the case-log representation configured for this installation.
+	 *
+	 * @return string CASE_LOG_FORMAT_HTML or CASE_LOG_FORMAT_TEXT.
+	 */
+	private static function GetCaseLogFormat(): string
+	{
+		return self::ResolveCaseLogFormat(
+			MetaModel::GetModuleSetting(AIBaseHelper::MODULE_CODE, self::SETTING_CASE_LOG_FORMAT, null)
+		);
+	}
+
+	/**
+	 * Builds the model-facing representation of a case log.
+	 *
+	 * Starts from the core's REST/JSON structure (ormCaseLog::GetForJSON():
+	 * {"entries": [...]} ascending by date, each entry with date, user_login,
+	 * user_id, message and message_html) and reduces each entry to ONE message
+	 * representation — the two fields carry the same content twice:
+	 *
+	 *  - 'html' (default): the HTML representation, inline images included;
+	 *  - 'text': the plain-text representation.
+	 *
+	 * The single field is always called 'message', whatever the format: a
+	 * prompt has one message field per entry, and the entry does not grow a
+	 * second field name depending on the setting. Entries without a message
+	 * (empty message_html or message) keep the field with an empty string, so
+	 * the shape is uniform.
+	 *
+	 * @param ormCaseLog $oCaseLog The case log value from Get().
+	 * @param string $sFormat CASE_LOG_FORMAT_HTML or CASE_LOG_FORMAT_TEXT.
+	 * @return array{entries: array<int, array{date: string, user_login: string, user_id: int, message: string}>}
+	 */
+	private static function MakeCaseLogValue(ormCaseLog $oCaseLog, string $sFormat): array
+	{
+		$aJson = $oCaseLog->GetForJSON();
+		$aEntries = $aJson['entries'] ?? [];
+		$aResult = [];
+
+		foreach ($aEntries as $aEntry) {
+			$sMessage = ($sFormat === self::CASE_LOG_FORMAT_TEXT)
+				? ($aEntry['message'] ?? '')
+				: ($aEntry['message_html'] ?? '');
+
+			$aResult[] = [
+				'date' => $aEntry['date'] ?? '',
+				'user_login' => $aEntry['user_login'] ?? '',
+				'user_id' => $aEntry['user_id'] ?? 0,
+				'message' => $sMessage,
+			];
+		}
+
+		return ['entries' => $aResult];
 	}
 
 	/**
