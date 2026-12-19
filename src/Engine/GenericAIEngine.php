@@ -33,6 +33,7 @@ use Itomig\iTop\Extension\AIBase\Exception\AINetworkException;
 use Itomig\iTop\Extension\AIBase\Exception\AIRateLimitException;
 use Itomig\iTop\Extension\AIBase\Exception\AIVisionUnsupportedException;
 use Itomig\iTop\Extension\AIBase\Helper\AIBaseHelper;
+use Itomig\iTop\Extension\AIBase\Helper\AIVisionHelper;
 use LLPhant\Chat\ChatInterface;
 use LLPhant\Chat\Enums\ChatRole;
 use LLPhant\Chat\FunctionInfo\FunctionInfo;
@@ -61,8 +62,6 @@ abstract class GenericAIEngine implements iAIEngineInterface
 	protected $model;
 
 	protected bool $supportsVision = false;
-
-	protected const MAX_VISION_IMAGE_BYTES = 5 * 1024 * 1024;
 
 	/**
 	 * Provider-level model options (e.g. temperature, num_ctx, reasoning_effort),
@@ -103,84 +102,7 @@ abstract class GenericAIEngine implements iAIEngineInterface
 	 */
 	protected function NormalizeVisionImages(array $aImages): array
 	{
-		if ($aImages === []) {
-			throw new AIInvalidImageException('At least one valid image is required for image input.');
-		}
-
-		$aNormalizedImages = [];
-		$iMaxBase64Length = 4 * intdiv(self::MAX_VISION_IMAGE_BYTES + 2, 3);
-		foreach ($aImages as $iIndex => $aImage) {
-			if (!is_array($aImage)) {
-				throw new AIInvalidImageException("Invalid image at index {$iIndex}: expected an image object.");
-			}
-
-			$sData = preg_replace('/\s+/', '', trim((string) ($aImage['data'] ?? '')));
-			$sMediaType = strtolower(trim((string) ($aImage['media_type'] ?? '')));
-
-			if ($sData === '' || $sMediaType === '') {
-				throw new AIInvalidImageException("Invalid image at index {$iIndex}: data and media_type are required.");
-			}
-
-			if (!in_array($sMediaType, ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], true)) {
-				throw new AIInvalidImageException("Invalid image at index {$iIndex}: unsupported media type '{$sMediaType}'.");
-			}
-
-			if (preg_match('/^[a-zA-Z0-9+\/]*={0,2}$/', $sData) !== 1) {
-				throw new AIInvalidImageException("Invalid image at index {$iIndex}: data is not valid base64.");
-			}
-
-			if (strlen($sData) > $iMaxBase64Length) {
-				throw new AIInvalidImageException(
-					"Invalid image at index {$iIndex}: encoded data exceeds the maximum image size."
-				);
-			}
-
-			$sBinaryData = base64_decode($sData, true);
-			if ($sBinaryData === false) {
-				throw new AIInvalidImageException("Invalid image at index {$iIndex}: data is not valid base64.");
-			}
-
-			$iImageBytes = strlen($sBinaryData);
-			if ($iImageBytes > self::MAX_VISION_IMAGE_BYTES) {
-				throw new AIInvalidImageException(
-					"Invalid image at index {$iIndex}: decoded data exceeds the maximum image size."
-				);
-			}
-
-			$sDetectedMediaType = $this->DetectImageMediaType($sBinaryData);
-			if ($sDetectedMediaType === null || $sDetectedMediaType !== $sMediaType) {
-				throw new AIInvalidImageException("Invalid image at index {$iIndex}: media_type does not match the image data.");
-			}
-
-			$aNormalizedImages[] = [
-				'data' => $sData,
-				'media_type' => $sMediaType,
-			];
-		}
-
-		return $aNormalizedImages;
-	}
-
-	private function DetectImageMediaType(string $sBinaryData): ?string
-	{
-		if (str_starts_with($sBinaryData, "\x89PNG\x0D\x0A\x1A\x0A")) {
-			return 'image/png';
-		}
-
-		$sGifHeader = substr($sBinaryData, 0, 6);
-		if ($sGifHeader === 'GIF87a' || $sGifHeader === 'GIF89a') {
-			return 'image/gif';
-		}
-
-		if (str_starts_with($sBinaryData, "\xFF\xD8")) {
-			return 'image/jpeg';
-		}
-
-		if (str_starts_with($sBinaryData, 'RIFF') && substr($sBinaryData, 8, 4) === 'WEBP') {
-			return 'image/webp';
-		}
-
-		return null;
+		return AIVisionHelper::normalizeImages($aImages);
 	}
 
 	/**
