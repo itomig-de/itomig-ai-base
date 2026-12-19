@@ -141,7 +141,11 @@ class AIVisionHelper
 			try {
 				$aNormalizedImages[] = self::validateImage($mImage);
 			} catch (AIInvalidImageException $e) {
-				throw new AIInvalidImageException("Invalid image at index {$iIndex}: {$e->getMessage()}", 0, $e);
+				// validateImage() messages start with "Invalid image: " — strip
+				// it so the indexed message keeps the original wording
+				// "Invalid image at index N: <reason>".
+				$sReason = preg_replace('/^Invalid image: /', '', $e->getMessage());
+				throw new AIInvalidImageException("Invalid image at index {$iIndex}: {$sReason}", 0, $e);
 			}
 		}
 

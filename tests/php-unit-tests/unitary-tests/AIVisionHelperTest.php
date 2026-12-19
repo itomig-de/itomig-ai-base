@@ -142,6 +142,13 @@ class AIVisionHelperTest extends ItopTestCase
 		]);
 	}
 
+	public function testNormalizeImagesKeepsTheOriginalMessageWording(): void
+	{
+		$this->expectException(AIInvalidImageException::class);
+		$this->expectExceptionMessage('Invalid image at index 0: expected an image object.');
+		AIVisionHelper::normalizeImages(['not-an-image']);
+	}
+
 	public function testNormalizeImagesKeepsOrder(): void
 	{
 		$aResult = AIVisionHelper::normalizeImages([

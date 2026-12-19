@@ -157,6 +157,7 @@ return array(
     'Itomig\\iTop\\Extension\\AIBase\\Helper\\AIBaseHelper' => $baseDir . '/src/Helper/AIBaseHelper.php',
     'Itomig\\iTop\\Extension\\AIBase\\Helper\\AIObjectTools' => $baseDir . '/src/Helper/AIObjectTools.php',
     'Itomig\\iTop\\Extension\\AIBase\\Helper\\AISystemTools' => $baseDir . '/src/Helper/AISystemTools.php',
+    'Itomig\\iTop\\Extension\\AIBase\\Helper\\AIVisionHelper' => $baseDir . '/src/Helper/AIVisionHelper.php',
     'Itomig\\iTop\\Extension\\AIBase\\Result\\AIResult' => $baseDir . '/src/Result/AIResult.php',
     'Itomig\\iTop\\Extension\\AIBase\\Result\\GuardrailVerdict' => $baseDir . '/src/Result/GuardrailVerdict.php',
     'Itomig\\iTop\\Extension\\AIBase\\Service\\AIService' => $baseDir . '/src/Service/AIService.php',

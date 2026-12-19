@@ -299,6 +299,7 @@ class ComposerStaticInitdf7ec70b2d744da1ced5beefd2c76634
         'Itomig\\iTop\\Extension\\AIBase\\Helper\\AIBaseHelper' => __DIR__ . '/../..' . '/src/Helper/AIBaseHelper.php',
         'Itomig\\iTop\\Extension\\AIBase\\Helper\\AIObjectTools' => __DIR__ . '/../..' . '/src/Helper/AIObjectTools.php',
         'Itomig\\iTop\\Extension\\AIBase\\Helper\\AISystemTools' => __DIR__ . '/../..' . '/src/Helper/AISystemTools.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Helper\\AIVisionHelper' => __DIR__ . '/../..' . '/src/Helper/AIVisionHelper.php',
         'Itomig\\iTop\\Extension\\AIBase\\Result\\AIResult' => __DIR__ . '/../..' . '/src/Result/AIResult.php',
         'Itomig\\iTop\\Extension\\AIBase\\Result\\GuardrailVerdict' => __DIR__ . '/../..' . '/src/Result/GuardrailVerdict.php',
         'Itomig\\iTop\\Extension\\AIBase\\Service\\AIService' => __DIR__ . '/../..' . '/src/Service/AIService.php',
