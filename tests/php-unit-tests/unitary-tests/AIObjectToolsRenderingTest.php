@@ -480,13 +480,13 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		static::assertCount(2, $aEntries);
 
 		static::assertSame('2026-01-01 09:00:00', $aEntries[0]['date'], 'Entries keep the log order (oldest first), as in the REST export.');
-		static::assertSame('Administrator', $aEntries[0]['user_login']);
+		static::assertSame('', $aEntries[0]['user_login'], 'No login session: ormCaseLog::AddLogEntryFromJSON() takes the user only from the logged-in user when user_id is absent.');
 		static::assertSame(0, (int) $aEntries[0]['user_id'], 'No user_id given: the entry is attributed through user_login.');
 		static::assertSame('Plain text entry', $aEntries[0]['message']);
 		static::assertStringContainsString('Plain text entry', $aEntries[0]['message_html']);
 
 		static::assertSame('2026-01-02 10:30:00', $aEntries[1]['date']);
-		static::assertSame('Administrator', $aEntries[1]['user_login']);
+		static::assertSame('', $aEntries[1]['user_login']);
 		static::assertSame(0, (int) $aEntries[1]['user_id'], 'No user_id given: the entry is attributed through user_login.');
 		static::assertStringContainsString('Agent reply with', $aEntries[1]['message']);
 		static::assertStringNotContainsString('<b>', $aEntries[1]['message'], 'message is the plain-text rendering.');
@@ -611,8 +611,9 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 	 * reverses GetAsArray() to print the latest entry first, so the fixture
 	 * yields the two entries in ascending order. No user_id is given:
 	 * ormCaseLog accepts a user_id only for a logged-in administrator, and
-	 * the tests run without a login session, so the entry is attributed
-	 * through user_login.
+	 * the tests run without a login session. Without user_id the core takes
+	 * the author from the logged-in user (UserRights), which is empty here,
+	 * so user_login renders as ''.
 	 */
 	private function CreateTwoEntryCaseLog(): ormCaseLog
 	{
