@@ -481,13 +481,13 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 
 		static::assertSame('2026-01-01 09:00:00', $aEntries[0]['date'], 'Entries must be ordered ascending by date.');
 		static::assertSame('Administrator', $aEntries[0]['user_login']);
-		static::assertSame(1, (int) $aEntries[0]['user_id']);
+		static::assertSame(0, (int) $aEntries[0]['user_id'], 'No user_id given: the entry is attributed through user_login.');
 		static::assertSame('Plain text entry', $aEntries[0]['message']);
 		static::assertStringContainsString('Plain text entry', $aEntries[0]['message_html']);
 
 		static::assertSame('2026-01-02 10:30:00', $aEntries[1]['date']);
 		static::assertSame('Administrator', $aEntries[1]['user_login']);
-		static::assertSame(1, (int) $aEntries[1]['user_id']);
+		static::assertSame(0, (int) $aEntries[1]['user_id'], 'No user_id given: the entry is attributed through user_login.');
 		static::assertStringContainsString('Agent reply with', $aEntries[1]['message']);
 		static::assertStringNotContainsString('<b>', $aEntries[1]['message'], 'message is the plain-text rendering.');
 		static::assertStringContainsString('<b>markup</b>', $aEntries[1]['message_html']);
@@ -607,7 +607,9 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 	/**
 	 * A case log with two entries — a plain-text one and an HTML one — added
 	 * newest first so the older entry ends up last in the index (the fixture
-	 * for ascending output order).
+	 * for ascending output order). No user_id is given: ormCaseLog accepts a
+	 * user_id only for a logged-in administrator, and the tests run without a
+	 * login session, so the entry is attributed through user_login.
 	 */
 	private function CreateTwoEntryCaseLog(): ormCaseLog
 	{
@@ -615,14 +617,12 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
 			'date' => '2026-01-02 10:30:00',
 			'user_login' => 'Administrator',
-			'user_id' => 1,
 			'format' => ormCaseLog::ENUM_FORMAT_HTML,
 			'message' => '<p>Agent reply with <b>markup</b></p>',
 		))));
 		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
 			'date' => '2026-01-01 09:00:00',
 			'user_login' => 'Administrator',
-			'user_id' => 1,
 			'format' => ormCaseLog::ENUM_FORMAT_TEXT,
 			'message' => 'Plain text entry',
 		))));
