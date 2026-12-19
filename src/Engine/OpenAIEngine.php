@@ -57,7 +57,7 @@ class OpenAIEngine extends GenericAIEngine implements iAIEngineInterface, iAIVis
 		$apiKey = $configuration['api_key'] ?? '';
 		$supportsVision = self::GetConfiguredVisionSupport($configuration);
 		$aModelOptions = self::ReadModelOptions($configuration);
-		return new self($url, $apiKey, $model,$supportsVision,$aModelOptions);
+		return new self($url, $apiKey, $model, $supportsVision, $aModelOptions);
 	}
 
 

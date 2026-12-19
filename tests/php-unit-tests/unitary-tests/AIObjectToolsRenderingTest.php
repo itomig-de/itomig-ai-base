@@ -62,6 +62,47 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		$this->RequireOnceItopFile('/env-production/itomig-ai-base/vendor/autoload.php');
 	}
 
+	/**
+	 * A tag set must reach the model as the same JSON array the core REST/JSON
+	 * export produces (AttributeTagSet::GetForJSON), never as a ", "-joined
+	 * string; the empty set, which used to cast to a single space, has its own
+	 * sibling test below (#85, Case 3).
+	 *
+	 * The tag codes are alphanumeric and do not collide with the standard iTop
+	 * sample data: the sample data already carries a "network" tag on
+	 * FAQ.domains (creating it again fails with "Tags codes or labels must be
+	 * unique"), and iTop tag codes may only contain [A-Za-z0-9], start with a
+	 * letter and be at most 20 characters long (Core:TagSetFieldData:ErrorTagCodeSyntax).
+	 * The test was removed from #64 because of the first problem and is restored
+	 * here with codes that satisfy both constraints.
+	 */
+	public function testTagSetRenderingIsRestConsistentJsonArray(): void
+	{
+		if (!MetaModel::IsValidClass('FAQ')) {
+			static::markTestSkipped('FAQ class (itop-faq-light) not present in this datamodel.');
+		}
+
+		$this->CreateTagData('FAQ', 'domains', 'phpunitnet', 'Phpunit Network');
+		$this->CreateTagData('FAQ', 'domains', 'phpunitprio', 'Phpunit Priority high');
+		$oFaq = $this->CreateObjectWithTagSet();
+
+		$oTags = new ormTagSet('FAQ', 'domains');
+		$oTags->Add('phpunitnet');
+		$oTags->Add('phpunitprio');
+		$oFaq->Set('domains', $oTags);
+
+		$oTools = new AIObjectTools();
+		$oTools->setContext($oFaq);
+		$sRendered = $oTools->get_attribute('domains');
+
+		static::assertNotSame('', $sRendered,
+			'An empty string means "withheld because credential-bearing" — a tag set is never that.');
+		$aDecoded = json_decode($sRendered, true);
+		static::assertIsArray($aDecoded,
+			"get_attribute() did not render the tag set as a JSON array, got: $sRendered");
+		static::assertSame(['phpunitnet', 'phpunitprio'], $aDecoded,
+			'The rendered tags must be the tag codes, unsorted-by-rendering, boundaries preserved.');
+	}
 
 	/**
 	 * An empty tag set renders as a JSON empty array: a legitimate value that

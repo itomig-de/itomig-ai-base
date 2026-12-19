@@ -50,10 +50,10 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface, i
 	/**
 	 * @inheritDoc
 	 */
-	public function __construct(string $url, string $apiKey, string $model,bool $supportsVision ,array $aModelOptions = [], int $iMaxTokens = 4096)
+	public function __construct(string $url, string $apiKey, string $model, bool $supportsVision, array $aModelOptions = [], int $iMaxTokens = 4096)
 	{
 		$this->iMaxTokens = $iMaxTokens;
-		parent::__construct($url, $apiKey, $model, $supportsVision , $aModelOptions);
+		parent::__construct($url, $apiKey, $model, $supportsVision, $aModelOptions);
 	}
 
 	/**
@@ -96,7 +96,7 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface, i
 			);
 		}
 
-		return new self($url, $apiKey, $model, $supportsVision ,$aModelOptions, (int) $iMaxTokens);
+		return new self($url, $apiKey, $model, $supportsVision, $aModelOptions, (int) $iMaxTokens);
 	}
 
 	/**

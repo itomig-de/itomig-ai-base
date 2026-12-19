@@ -57,7 +57,7 @@ class MistralAIEngine extends GenericAIEngine implements iAIEngineInterface, iAI
 		$supportsVision = self::GetConfiguredVisionSupport($configuration);
 		$aModelOptions = self::ReadModelOptions($configuration);
 
-		return new self($url, $apiKey, $model,$supportsVision ,$aModelOptions);
+		return new self($url, $apiKey, $model, $supportsVision, $aModelOptions);
 	}
 
 	/**
