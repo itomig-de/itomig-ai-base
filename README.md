@@ -526,19 +526,19 @@ Convenience helper that returns the broad default tool set: all always-available
 
 **Non-scalar attribute types are rendered REST-consistently.** For `AttributeTagSet`, `AttributeLinkedSet` (incl. indirect), `AttributeCaseLog` and `AttributeCustomFields`, `get_attribute()` / `GetFilteredAttributeValues()` return the same JSON structure the core REST/JSON export produces (`GetForJSON()`): tag sets as an array of tag codes (`[]` when empty), link sets as an array of per-link entries, custom fields as `{"template_id": …, "values": {…}}`, and case logs as `{"entries": […]}` — ascending by date, each entry with `date`, `user_login`, `user_id`, `message` and `message_html`; an empty case log gives `{"entries": []}`, never `''`. Since #71 an empty `''` from these readers means, and only means, credential-bearing — it never stands in for an empty value. `describe_object()` reports a case log as type `CaseLog`.
 
-**Case log entries can be reduced to one message representation.** By default (`'both'`) the output is the unmodified REST/JSON shape: every entry carries both `message` (plain text) and `message_html` (HTML) — the same content in two forms. The `ai_caselog_format` module setting optionally reduces each entry to a single `message` field to save prompt tokens:
+**Case log entries can be reduced to one message representation.** By default (`'full'`) the output is the unmodified REST/JSON shape: every entry carries both `message` (plain text) and `message_html` (HTML) — the same content in two forms. The `ai_caselog_format` module setting optionally reduces each entry to a single `message` field to save prompt tokens:
 
-- `'both'` (default) — full REST/JSON shape, `message` and `message_html` per entry.
+- `'full'` (default) — full REST/JSON shape, `message` and `message_html` per entry.
 - `'html'` — one `message` field carrying the HTML representation (inline images are only referenced from the HTML).
 - `'text'` — one `message` field carrying the plain-text representation (the core's `utils::HtmlToText()` of the HTML entry).
 
 ```php
 'itomig-ai-base' => array(
-    'ai_caselog_format' => 'text', // 'both' (default), 'html' or 'text'
+    'ai_caselog_format' => 'text', // 'full' (default), 'html' or 'text'
 ),
 ```
 
-The setting lives in the `itomig-ai-base` module settings next to `ai_engine.name`. Unknown or invalid values are logged as a warning and fall back to `'both'`. A conversion of the HTML to Markdown is deliberately out of scope.
+The setting lives in the `itomig-ai-base` module settings next to `ai_engine.name`. Unknown or invalid values are logged as a warning and fall back to `'full'`. A conversion of the HTML to Markdown is deliberately out of scope.
 
 **Reading several attributes outside of tool-calling?** Use `AIObjectTools::GetFilteredAttributeValues(DBObject $oObject, ?array $aAttCodes = null): array` rather than `MetaModel::ListAttributeDefs()` + `Get()` in a loop. It applies the exact same credential filter as `get_attribute()` — sharing the check means a consumer collecting multiple attributes for a display panel or a hand-built prompt cannot reintroduce the leak by forgetting to filter. Deliberately **not** a public `IsSensitiveAttribute()` — that would still leave every caller responsible for remembering to call it. `GetFilteredAttributeValues()` is a `public static` method, so it can be called without an `AIObjectTools` instance or object context:
 
@@ -882,7 +882,7 @@ If adding additional response processing, add it to the `AIBaseHelper` class.
 - `AIObjectTools::IsAttributeSafeForAI(DBObject $oObject, string $sAttCode): bool` — a `public static` single authority for credential filtering, for extensions building AI prompts from attribute lists. Resolves external fields to their final attribute definition (so a field pointing at a password on another class is recognized) and returns whether the value may be included in a prompt. Complements `GetFilteredAttributeValues()` (which reads *values*) with a check-only variant for callers that filter *lists* of attribute codes.
 
 **Fixed:**
-- #71: `GetFilteredAttributeValues()` / `get_attribute()` lost the structure of `AttributeCaseLog` attributes (e.g. `public_log` on `UserRequest`): the value came out as the raw log text with `==========` separators, or `''` when the log was empty — colliding with the withheld-credential marker. Case logs now render via `GetForJSON()` as the REST/JSON export does: `{"entries": [...]}` ascending by date, each entry with `date`, `user_login`, `user_id`, `message` and `message_html`; an empty log renders as `{"entries":[]}`. The optional `ai_caselog_format` setting (`'both'` default, `'html'`, `'text'`) can reduce each entry to a single `message` field. `MapAttributeType()` reports the type as `CaseLog`. Complements #87 (tag sets, link sets) and #93 (credential filter inside link-set entries).
+- #71: `GetFilteredAttributeValues()` / `get_attribute()` lost the structure of `AttributeCaseLog` attributes (e.g. `public_log` on `UserRequest`): the value came out as the raw log text with `==========` separators, or `''` when the log was empty — colliding with the withheld-credential marker. Case logs now render via `GetForJSON()` as the REST/JSON export does: `{"entries": [...]}` ascending by date, each entry with `date`, `user_login`, `user_id`, `message` and `message_html`; an empty log renders as `{"entries":[]}`. The optional `ai_caselog_format` setting (`'full'` default, `'html'`, `'text'`) can reduce each entry to a single `message` field. `MapAttributeType()` reports the type as `CaseLog`. Complements #87 (tag sets, link sets) and #93 (credential filter inside link-set entries).
 
 ### 26.3.0 (TBD)
 

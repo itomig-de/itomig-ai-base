@@ -479,7 +479,7 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 
 		foreach ($aEntries as $aEntry) {
 			static::assertSame(array('date', 'user_login', 'user_id', 'message', 'message_html'), array_keys($aEntry),
-				'Default (both) renders the full REST/JSON entry with both message fields.');
+				'Default (full) renders the full REST/JSON entry with both message fields.');
 		}
 	}
 
@@ -542,21 +542,21 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 	}
 
 	/**
-	 * The format setting: default both, explicit both/html/text accepted
+	 * The format setting: default full, explicit full/html/text accepted
 	 * (case-insensitive, trimmed), unknown or non-string values fall back to
 	 * the default instead of breaking the read.
 	 */
 	public function testResolveCaseLogFormat(): void
 	{
-		static::assertSame('both', AIObjectTools::ResolveCaseLogFormat(null));
-		static::assertSame('both', AIObjectTools::ResolveCaseLogFormat(''));
-		static::assertSame('both', AIObjectTools::ResolveCaseLogFormat('both'));
+		static::assertSame('full', AIObjectTools::ResolveCaseLogFormat(null));
+		static::assertSame('full', AIObjectTools::ResolveCaseLogFormat(''));
+		static::assertSame('full', AIObjectTools::ResolveCaseLogFormat('full'));
 		static::assertSame('html', AIObjectTools::ResolveCaseLogFormat('html'));
 		static::assertSame('text', AIObjectTools::ResolveCaseLogFormat('text'));
 		static::assertSame('text', AIObjectTools::ResolveCaseLogFormat(' Text '));
-		static::assertSame('both', AIObjectTools::ResolveCaseLogFormat('markdown'));
-		static::assertSame('both', AIObjectTools::ResolveCaseLogFormat(42));
-		static::assertSame('both', AIObjectTools::ResolveCaseLogFormat(array('text')));
+		static::assertSame('full', AIObjectTools::ResolveCaseLogFormat('markdown'));
+		static::assertSame('full', AIObjectTools::ResolveCaseLogFormat(42));
+		static::assertSame('full', AIObjectTools::ResolveCaseLogFormat(array('text')));
 	}
 
 	/**

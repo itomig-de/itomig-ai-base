@@ -145,10 +145,10 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 
 	/**
 	 * Module setting that selects which representation of a case-log entry is
-	 * handed to the model: 'both' (default), 'html' or 'text'.
+	 * handed to the model: 'full' (default), 'html' or 'text'.
 	 *
 	 * The core's REST/JSON export carries every log entry twice — 'message'
-	 * (plain text) and 'message_html' (HTML). 'both' is the default: it is the
+	 * (plain text) and 'message_html' (HTML). 'full' is the default: it is the
 	 * exact REST/JSON shape (ormCaseLog::GetForJSON()) and keeps the readers
 	 * canonical — consumers decide what to send to an LLM. 'html' or 'text'
 	 * reduce each entry to a single 'message' field for installations that want
@@ -157,7 +157,7 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	public const SETTING_CASE_LOG_FORMAT = 'ai_caselog_format';
 
 	/** Value of SETTING_CASE_LOG_FORMAT: render the full REST/JSON entry (message and message_html). */
-	public const CASE_LOG_FORMAT_BOTH = 'both';
+	public const CASE_LOG_FORMAT_FULL = 'full';
 
 	/** Value of SETTING_CASE_LOG_FORMAT: render one message field carrying the HTML representation. */
 	public const CASE_LOG_FORMAT_HTML = 'html';
@@ -169,7 +169,7 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	 * Default of SETTING_CASE_LOG_FORMAT: the full REST/JSON shape, matching
 	 * what the core's REST API returns for an AttributeCaseLog.
 	 */
-	public const DEFAULT_CASE_LOG_FORMAT = self::CASE_LOG_FORMAT_BOTH;
+	public const DEFAULT_CASE_LOG_FORMAT = self::CASE_LOG_FORMAT_FULL;
 
 	/**
 	 * Get an attribute value from the current object.
@@ -219,7 +219,7 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	 *
 	 * Case logs (AttributeCaseLog) render like the REST/JSON export: {"entries":
 	 * [...]}, ascending by date, each entry carrying date, user_login, user_id,
-	 * message and message_html (default, ai_caselog_format = 'both'). With
+	 * message and message_html (default, ai_caselog_format = 'full'). With
 	 * ai_caselog_format = 'html' or 'text' each entry carries a single 'message'
 	 * field instead. An empty log renders as {"entries":[]}, never ''
 	 * (which would read as withheld). Before #71 the string cast returned the
@@ -314,12 +314,12 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 		// REST/JSON export uses (ObjectResult::MakeResultValue → AttributeCaseLog::
 		// GetForJSON → ormCaseLog::GetForJSON), so the model receives
 		// {"entries": [...]} ascending by date, each with date, user_login,
-		// user_id, message and message_html (default, 'both'); the optional
+		// user_id, message and message_html (default, 'full'); the optional
 		// ai_caselog_format setting reduces each entry to one 'message' field
 		// ('html' or 'text'). An empty log gives {"entries":[]}.
 		if ($oAttDef instanceof AttributeCaseLog) {
 			$sFormat = self::GetCaseLogFormat();
-			if ($sFormat === self::CASE_LOG_FORMAT_BOTH) {
+			if ($sFormat === self::CASE_LOG_FORMAT_FULL) {
 				return self::EncodeAsJSON($oAttDef->GetForJSON($oObject->Get($sAttCode)));
 			}
 
@@ -353,11 +353,11 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	 *
 	 * Pure function over the raw setting value, so it is unit-testable without
 	 * an iTop runtime. Unknown or invalid values fall back to the default
-	 * ('both' — the full REST/JSON shape) with a warning instead of failing the
+	 * ('full' — the full REST/JSON shape) with a warning instead of failing the
 	 * read: a misconfiguration must not break the AI tools.
 	 *
 	 * @param mixed $mConfigured The raw setting value (null when unset).
-	 * @return string CASE_LOG_FORMAT_BOTH, CASE_LOG_FORMAT_HTML or CASE_LOG_FORMAT_TEXT.
+	 * @return string CASE_LOG_FORMAT_FULL, CASE_LOG_FORMAT_HTML or CASE_LOG_FORMAT_TEXT.
 	 */
 	public static function ResolveCaseLogFormat(mixed $mConfigured): string
 	{
@@ -367,7 +367,7 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 
 		if (is_string($mConfigured)) {
 			$sNormalized = strtolower(trim($mConfigured));
-			if ($sNormalized === self::CASE_LOG_FORMAT_BOTH
+			if ($sNormalized === self::CASE_LOG_FORMAT_FULL
 				|| $sNormalized === self::CASE_LOG_FORMAT_HTML
 				|| $sNormalized === self::CASE_LOG_FORMAT_TEXT) {
 				return $sNormalized;
@@ -386,7 +386,7 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	/**
 	 * Returns the case-log representation configured for this installation.
 	 *
-	 * @return string CASE_LOG_FORMAT_BOTH, CASE_LOG_FORMAT_HTML or CASE_LOG_FORMAT_TEXT.
+	 * @return string CASE_LOG_FORMAT_FULL, CASE_LOG_FORMAT_HTML or CASE_LOG_FORMAT_TEXT.
 	 */
 	private static function GetCaseLogFormat(): string
 	{
@@ -408,7 +408,7 @@ class AIObjectTools implements iAIToolProvider, iAIContextAwareToolProvider
 	 *
 	 * The single field is always called 'message', whatever the format. Entries
 	 * without a message keep the field with an empty string, so the shape is
-	 * uniform. The default ('both') does not come through here — it returns the
+	 * uniform. The default ('full') does not come through here — it returns the
 	 * unmodified GetForJSON() shape.
 	 *
 	 * @param ormCaseLog $oCaseLog The case log value from Get().
