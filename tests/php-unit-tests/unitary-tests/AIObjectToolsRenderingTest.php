@@ -65,15 +65,16 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 	/**
 	 * A tag set must reach the model as the same JSON array the core REST/JSON
 	 * export produces (AttributeTagSet::GetForJSON), never as a ", "-joined
-	 * string. Deliberately includes a tag containing a space, the case that
-	 * made the old rendering ambiguous; the empty set, which used to cast to
-	 * a single space, has its own sibling test below (#85, Case 3).
+	 * string; the empty set, which used to cast to a single space, has its own
+	 * sibling test below (#85, Case 3).
 	 *
-	 * The tag codes are prefixed with "phpunit_" because the standard iTop
-	 * sample data already carries a "network" tag on FAQ.domains: creating it
-	 * again fails with "Tags codes or labels must be unique" on any instance
-	 * with sample data loaded (the test was removed from #64 for that reason
-	 * and restored here with collision-free codes).
+	 * The tag codes are alphanumeric and do not collide with the standard iTop
+	 * sample data: the sample data already carries a "network" tag on
+	 * FAQ.domains (creating it again fails with "Tags codes or labels must be
+	 * unique"), and iTop tag codes may only contain [A-Za-z0-9], start with a
+	 * letter and be at most 20 characters long (Core:TagSetFieldData:ErrorTagCodeSyntax).
+	 * The test was removed from #64 because of the first problem and is restored
+	 * here with codes that satisfy both constraints.
 	 */
 	public function testTagSetRenderingIsRestConsistentJsonArray(): void
 	{
@@ -81,13 +82,13 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 			static::markTestSkipped('FAQ class (itop-faq-light) not present in this datamodel.');
 		}
 
-		$this->CreateTagData('FAQ', 'domains', 'phpunit_network', 'Phpunit Network');
-		$this->CreateTagData('FAQ', 'domains', 'phpunit_priority high', 'Phpunit Priority high');
+		$this->CreateTagData('FAQ', 'domains', 'phpunitnet', 'Phpunit Network');
+		$this->CreateTagData('FAQ', 'domains', 'phpunitprio', 'Phpunit Priority high');
 		$oFaq = $this->CreateObjectWithTagSet();
 
 		$oTags = new ormTagSet('FAQ', 'domains');
-		$oTags->Add('phpunit_network');
-		$oTags->Add('phpunit_priority high');
+		$oTags->Add('phpunitnet');
+		$oTags->Add('phpunitprio');
 		$oFaq->Set('domains', $oTags);
 
 		$oTools = new AIObjectTools();
@@ -99,7 +100,7 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		$aDecoded = json_decode($sRendered, true);
 		static::assertIsArray($aDecoded,
 			"get_attribute() did not render the tag set as a JSON array, got: $sRendered");
-		static::assertSame(['phpunit_network', 'phpunit_priority high'], $aDecoded,
+		static::assertSame(['phpunitnet', 'phpunitprio'], $aDecoded,
 			'The rendered tags must be the tag codes, unsorted-by-rendering, boundaries preserved.');
 	}
 
