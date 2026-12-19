@@ -70,6 +70,21 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 	}
 
 	/**
+	 * The case-log format tests change a module setting in the in-memory config,
+	 * which ItopDataTestCase does not restore by itself. Reset it so a test
+	 * running afterwards (and under --order-by=random) sees the default again.
+	 */
+	protected function tearDown(): void
+	{
+		utils::GetConfig()->SetModuleSetting(
+			'itomig-ai-base',
+			AIObjectTools::SETTING_CASE_LOG_FORMAT,
+			null
+		);
+		parent::tearDown();
+	}
+
+	/**
 	 * A tag set must reach the model as the same JSON array the core REST/JSON
 	 * export produces (AttributeTagSet::GetForJSON), never as a ", "-joined
 	 * string; the empty set, which used to cast to a single space, has its own
@@ -480,6 +495,36 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		foreach ($aEntries as $aEntry) {
 			static::assertSame(array('date', 'user_login', 'user_id', 'message', 'message_html'), array_keys($aEntry),
 				'Default (full) renders the full REST/JSON entry with both message fields.');
+		}
+	}
+
+	/**
+	 * The default test above covers the absent setting; this one sets
+	 * ai_caselog_format = 'full' explicitly and expects the same full
+	 * REST/JSON entry with both message and message_html.
+	 */
+	public function testCaseLogRenderingInFullFormatExplicitSetting(): void
+	{
+		$oTicket = $this->CreateUserRequest(76, array('public_log' => $this->CreateTwoEntryCaseLog()));
+
+		utils::GetConfig()->SetModuleSetting(
+			'itomig-ai-base',
+			AIObjectTools::SETTING_CASE_LOG_FORMAT,
+			AIObjectTools::CASE_LOG_FORMAT_FULL
+		);
+
+		$aFiltered = AIObjectTools::GetFilteredAttributeValues($oTicket, array('public_log'));
+		$aDecoded = json_decode($aFiltered['public_log'], true);
+		$aEntries = $aDecoded['entries'] ?? array();
+		static::assertCount(2, $aEntries);
+
+		static::assertSame('Plain text entry', $aEntries[0]['message']);
+		static::assertStringContainsString('Agent reply with', $aEntries[1]['message']);
+		static::assertStringContainsString('<b>markup</b>', $aEntries[1]['message_html']);
+
+		foreach ($aEntries as $aEntry) {
+			static::assertSame(array('date', 'user_login', 'user_id', 'message', 'message_html'), array_keys($aEntry),
+				'Explicit full setting renders the full REST/JSON entry with both message fields.');
 		}
 	}
 
