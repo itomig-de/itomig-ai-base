@@ -458,7 +458,7 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 	/**
 	 * A case log must reach the model as the same structure the core REST/JSON
 	 * export produces (AttributeCaseLog::GetForJSON → ormCaseLog::GetForJSON):
-	 * {"entries": [...]} ascending by date, each entry carrying date,
+	 * {"entries": [...]} oldest entry first, each entry carrying date,
 	 * user_login, user_id, message and message_html. Holds both a plain-text
 	 * and an HTML entry so both formats are covered (#71).
 	 */
@@ -479,7 +479,7 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		$aEntries = $aDecoded['entries'];
 		static::assertCount(2, $aEntries);
 
-		static::assertSame('2026-01-01 09:00:00', $aEntries[0]['date'], 'Entries must be ordered ascending by date.');
+		static::assertSame('2026-01-01 09:00:00', $aEntries[0]['date'], 'Entries keep the log order (oldest first), as in the REST export.');
 		static::assertSame('Administrator', $aEntries[0]['user_login']);
 		static::assertSame(0, (int) $aEntries[0]['user_id'], 'No user_id given: the entry is attributed through user_login.');
 		static::assertSame('Plain text entry', $aEntries[0]['message']);
@@ -606,25 +606,28 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 
 	/**
 	 * A case log with two entries — a plain-text one and an HTML one — added
-	 * newest first so the older entry ends up last in the index (the fixture
-	 * for ascending output order). No user_id is given: ormCaseLog accepts a
-	 * user_id only for a logged-in administrator, and the tests run without a
-	 * login session, so the entry is attributed through user_login.
+	 * oldest first, the order iTop appends them to a real log. ormCaseLog
+	 * keeps entries in insertion order (m_aIndex[] append) and GetForJSON()
+	 * reverses GetAsArray() to print the latest entry first, so the fixture
+	 * yields the two entries in ascending order. No user_id is given:
+	 * ormCaseLog accepts a user_id only for a logged-in administrator, and
+	 * the tests run without a login session, so the entry is attributed
+	 * through user_login.
 	 */
 	private function CreateTwoEntryCaseLog(): ormCaseLog
 	{
 		$oCaseLog = new ormCaseLog();
 		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
-			'date' => '2026-01-02 10:30:00',
-			'user_login' => 'Administrator',
-			'format' => ormCaseLog::ENUM_FORMAT_HTML,
-			'message' => '<p>Agent reply with <b>markup</b></p>',
-		))));
-		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
 			'date' => '2026-01-01 09:00:00',
 			'user_login' => 'Administrator',
 			'format' => ormCaseLog::ENUM_FORMAT_TEXT,
 			'message' => 'Plain text entry',
+		))));
+		$oCaseLog->AddLogEntryFromJSON(json_decode(json_encode(array(
+			'date' => '2026-01-02 10:30:00',
+			'user_login' => 'Administrator',
+			'format' => ormCaseLog::ENUM_FORMAT_HTML,
+			'message' => '<p>Agent reply with <b>markup</b></p>',
 		))));
 
 		return $oCaseLog;
