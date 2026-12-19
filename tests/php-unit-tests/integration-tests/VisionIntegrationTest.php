@@ -21,7 +21,7 @@
 
 namespace Itomig\iTop\AiBase\Test;
 
-use Combodo\iTop\Test\UnitTest\ItopTestCase;
+use Combodo\iTop\Test\UnitTest\ItopDataTestCase;
 use Itomig\iTop\Extension\AIBase\Engine\AnthropicAIEngine;
 use Itomig\iTop\Extension\AIBase\Engine\GenericAIEngine;
 use Itomig\iTop\Extension\AIBase\Engine\OpenAIEngine;
@@ -31,8 +31,18 @@ use Itomig\iTop\Extension\AIBase\Exception\AIVisionUnsupportedException;
 use Itomig\iTop\Extension\AIBase\Service\AIService;
 use Itomig\iTop\AiBase\Test\Support\VisionTestImageFactory;
 
-class VisionIntegrationTest extends ItopTestCase
+/**
+ * Extends ItopDataTestCase, not ItopTestCase: AIService::__construct() reads
+ * ai_engine.configuration from MetaModel at line ~184 (and the default engine
+ * when none is injected), so a booted MetaModel is mandatory. ItopDataTestCase
+ * boots it via MetaModel::Startup(production) in setUp() and wraps every test
+ * in a transaction that is rolled back in tearDown() — no DB writes persist.
+ */
+class VisionIntegrationTest extends ItopDataTestCase
 {
+	/** @var bool Keep the transaction/rollback, but do not create the per-test organization. */
+	const CREATE_TEST_ORG = false;
+
 	/** @var string Marker rendered into the first test image */
 	private const MARKER_A = 'ERR-4711';
 
@@ -73,12 +83,9 @@ class VisionIntegrationTest extends ItopTestCase
 			return self::$aSettings;
 		}
 
-		$aConfig = [];
-		$sConfiguredEngine = 'OpenAI';
-		if (self::IsMetaModelBooted()) {
-			$aConfig = (array) \MetaModel::GetModuleSetting('itomig-ai-base', 'ai_engine.configuration', []);
-			$sConfiguredEngine = (string) \MetaModel::GetModuleSetting('itomig-ai-base', 'ai_engine.name', 'OpenAI');
-		}
+		// ItopDataTestCase boots the MetaModel in setUp(), so module settings are readable here.
+		$aConfig = (array) \MetaModel::GetModuleSetting('itomig-ai-base', 'ai_engine.configuration', []);
+		$sConfiguredEngine = (string) \MetaModel::GetModuleSetting('itomig-ai-base', 'ai_engine.name', 'OpenAI');
 
 		self::$aSettings = [
 			'engine' => (string) (getenv('VISION_TEST_ENGINE') ?: $sConfiguredEngine),
@@ -89,23 +96,6 @@ class VisionIntegrationTest extends ItopTestCase
 		];
 
 		return self::$aSettings;
-	}
-
-	/**
-	 * Tells whether the meta model is loaded, not merely autoloadable.
-	 *
-	 * The class is available as soon as the iTop autoloader is registered, so
-	 * class_exists() is not enough: without a boot, MetaModel::$m_oConfig stays
-	 * null and GetModuleSetting() fails on a null property access. Only test
-	 * bases that start the model (ItopCustomDatamodelTestCase, ItopDataTestCase)
-	 * provide a booted meta model; this suite deliberately stays on ItopTestCase
-	 * and therefore falls back to the environment outside of those.
-	 *
-	 * @return bool true when module settings can be read safely
-	 */
-	private static function IsMetaModelBooted(): bool
-	{
-		return class_exists('\MetaModel') && \MetaModel::GetConfig() !== null;
 	}
 
 	/**
