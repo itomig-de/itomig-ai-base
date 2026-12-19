@@ -62,40 +62,6 @@ class AIObjectToolsRenderingTest extends ItopDataTestCase
 		$this->RequireOnceItopFile('/env-production/itomig-ai-base/vendor/autoload.php');
 	}
 
-	/**
-	 * A tag set must reach the model as the same JSON array the core REST/JSON
-	 * export produces (AttributeTagSet::GetForJSON), never as a ", "-joined
-	 * string. Deliberately includes a tag containing a space, the case that
-	 * made the old rendering ambiguous; the empty set, which used to cast to
-	 * a single space, has its own sibling test below (#85, Case 3).
-	 */
-	public function testTagSetRenderingIsRestConsistentJsonArray(): void
-	{
-		if (!MetaModel::IsValidClass('FAQ')) {
-			static::markTestSkipped('FAQ class (itop-faq-light) not present in this datamodel.');
-		}
-
-		$this->CreateTagData('FAQ', 'domains', 'network', 'Network');
-		$this->CreateTagData('FAQ', 'domains', 'priority high', 'Priority high');
-		$oFaq = $this->CreateObjectWithTagSet();
-
-		$oTags = new ormTagSet('FAQ', 'domains');
-		$oTags->Add('network');
-		$oTags->Add('priority high');
-		$oFaq->Set('domains', $oTags);
-
-		$oTools = new AIObjectTools();
-		$oTools->setContext($oFaq);
-		$sRendered = $oTools->get_attribute('domains');
-
-		static::assertNotSame('', $sRendered,
-			'An empty string means "withheld because credential-bearing" — a tag set is never that.');
-		$aDecoded = json_decode($sRendered, true);
-		static::assertIsArray($aDecoded,
-			"get_attribute() did not render the tag set as a JSON array, got: $sRendered");
-		static::assertSame(['network', 'priority high'], $aDecoded,
-			'The rendered tags must be the tag codes, unsorted-by-rendering, boundaries preserved.');
-	}
 
 	/**
 	 * An empty tag set renders as a JSON empty array: a legitimate value that

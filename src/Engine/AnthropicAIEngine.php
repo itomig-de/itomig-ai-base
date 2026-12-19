@@ -23,14 +23,20 @@
 
 namespace Itomig\iTop\Extension\AIBase\Engine;
 
+use Itomig\iTop\Extension\AIBase\Contracts\iAIVisionEngine;
 use GuzzleHttp\Exception\ConnectException;
 use Itomig\iTop\Extension\AIBase\Exception\AIConfigurationException;
 use Itomig\iTop\Extension\AIBase\Exception\AINetworkException;
+use Itomig\iTop\Extension\AIBase\Exception\AIInvalidImageException;
 use LLPhant\AnthropicConfig;
+use LLPhant\Chat\Anthropic\AnthropicImage;
+use LLPhant\Chat\Anthropic\AnthropicImageType;
+use LLPhant\Chat\Anthropic\AnthropicVisionMessage;
 use LLPhant\Chat\AnthropicChat;
 use LLPhant\Chat\ChatInterface;
+use LLPhant\Chat\Message;
 
-class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface
+class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface, iAIVisionEngine
 {
 	/**
 	 * The max_tokens value of the Anthropic request. Configurable through the
@@ -44,10 +50,10 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface
 	/**
 	 * @inheritDoc
 	 */
-	public function __construct(string $url, string $apiKey, string $model, array $aModelOptions = [], int $iMaxTokens = 4096)
+	public function __construct(string $url, string $apiKey, string $model,bool $supportsVision ,array $aModelOptions = [], int $iMaxTokens = 4096)
 	{
 		$this->iMaxTokens = $iMaxTokens;
-		parent::__construct($url, $apiKey, $model, $aModelOptions);
+		parent::__construct($url, $apiKey, $model, $supportsVision , $aModelOptions);
 	}
 
 	/**
@@ -76,6 +82,7 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface
 		$url = self::ToBaseUrl($configuration['url'] ?? self::DEFAULT_BASE_URL);
 		$model = $configuration['model'] ?? 'claude-3-5-sonnet-latest';
 		$apiKey = $configuration['api_key'] ?? '';
+		$supportsVision = self::GetConfiguredVisionSupport($configuration);
 		$aModelOptions = self::ReadModelOptions($configuration);
 
 		// The Anthropic API takes max_tokens as a first-class request field with
@@ -89,7 +96,7 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface
 			);
 		}
 
-		return new self($url, $apiKey, $model, $aModelOptions, (int) $iMaxTokens);
+		return new self($url, $apiKey, $model, $supportsVision ,$aModelOptions, (int) $iMaxTokens);
 	}
 
 	/**
@@ -107,7 +114,6 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface
 		}
 		return $sUrl;
 	}
-
 	/**
 	 * Ask Anthropic AI a question, retrieve the answer and return it in text form
 	 *
@@ -151,5 +157,31 @@ class AnthropicAIEngine extends GenericAIEngine implements iAIEngineInterface
 		);
 		$oChat = new AnthropicChat($oConfig);
 		return $oChat;
+	}
+
+	public function CreateVisionMessage(string $sContent, array $aImages): Message
+	{
+		$aImages = $this->NormalizeVisionImages($aImages);
+		$aAnthropicImages = [];
+
+		foreach ($aImages as $aImage) {
+			try {
+				$aAnthropicImages[] = new AnthropicImage(
+					AnthropicImageType::from($aImage['media_type']),
+					$aImage['data']
+				);
+			} catch (\ValueError|\InvalidArgumentException $e) {
+				throw new AIInvalidImageException(
+					'Unable to construct the Anthropic image payload.',
+					0,
+					$e
+				);
+			}
+		}
+
+		return new AnthropicVisionMessage(
+			$aAnthropicImages,
+			$sContent
+		);
 	}
 }
