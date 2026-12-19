@@ -73,7 +73,7 @@ abstract class GenericAIEngine implements iAIEngineInterface
 	 */
 	protected $aModelOptions;
 
-	public function __construct(string $url, string $apiKey, string $model,  bool $supportsVision = false,array $aModelOptions = [])
+	public function __construct(string $url, string $apiKey, string $model, bool $supportsVision = false, array $aModelOptions = [])
 	{
 		$this->url = $url;
 		$this->apiKey = $apiKey;
@@ -181,7 +181,6 @@ abstract class GenericAIEngine implements iAIEngineInterface
 		}
 
 		return null;
-		$this->aModelOptions = $aModelOptions;
 	}
 
 	/**
