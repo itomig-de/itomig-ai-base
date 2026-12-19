@@ -424,9 +424,11 @@ class VisionIntegrationTest extends ItopDataTestCase
 	 * TC-7: ordinal references without labels. The text refers to "the first" and
 	 * "the third" screenshot; the answer must assign the right code to each ordinal.
 	 *
-	 * Marker presence is a hard requirement; correct ordinal assignment is a
-	 * quality signal that depends on the model — a wrong assignment is printed to
-	 * STDERR so the run log shows how well the configured model handles it.
+	 * Correct ordinal assignment is a quality signal that depends on the model —
+	 * a wrong assignment is printed to STDERR and reported as skipped, so the
+	 * run log shows how well the configured model handles it. Marker presence is
+	 * only logged: the answer names the codes for FIRST and THIRD, not the
+	 * middle image.
 	 *
 	 * @group integration
 	 * @group vision
