@@ -274,6 +274,13 @@ The flag is a local declaration; it does not probe the provider. OpenAI-compatib
 
 Image entries are validated consistently before either provider payload is built. Empty, malformed, unsupported, or MIME-mismatched entries raise `AIInvalidImageException`; an image-bearing turn is never silently downgraded to text. `AIVisionUnsupportedException` is reserved for a configured model or endpoint that cannot process image input.
 
+**Validating images before calling ai-base:** the same rules are public through `AIVisionHelper` (`Itomig\iTop\Extension\AIBase\Helper\AIVisionHelper`), so consumers do not duplicate them and can skip a single bad image instead of failing the whole turn:
+
+- `AIVisionHelper::detectMediaType(string $sBinary): ?string` — media type from the image bytes (`image/png`, `image/jpeg`, `image/gif`, `image/webp`, or `null`).
+- `AIVisionHelper::validateImage(mixed $mImage): array` — validates one `{data, media_type}` payload (base64, supported type, byte-level match, size limit) and returns it normalized; throws `AIInvalidImageException` with the reason.
+- `AIVisionHelper::normalizeImages(array $aImages): array` — validates a list; the exception message names the failing index.
+- Constants `AIVisionHelper::MAX_VISION_IMAGE_BYTES` (5 MiB decoded) and `AIVisionHelper::SUPPORTED_MEDIA_TYPES`.
+
 **Image limits and known limitations:**
 
 - **Per-image size:** an image larger than 5 MiB decoded is rejected locally with `AIInvalidImageException` before any request is sent. Callers should validate uploads earlier as described above.
@@ -879,6 +886,7 @@ If adding additional response processing, add it to the `AIBaseHelper` class.
 ### 26.4.0 (TBD)
 
 **New:**
+- `AIVisionHelper` — the image payload contract of image input (per-image size limit, supported media types, media type detection from the bytes, base64 and MIME validation) is public for consumers of ai-base: `detectMediaType()`, `validateImage()`, `normalizeImages()`, constants `MAX_VISION_IMAGE_BYTES` and `SUPPORTED_MEDIA_TYPES`. Consumers can validate images before `ContinueConversation()` and skip a single invalid image instead of failing the whole turn; the engines validate through the same helper.
 - `AIObjectTools::IsAttributeSafeForAI(DBObject $oObject, string $sAttCode): bool` — a `public static` single authority for credential filtering, for extensions building AI prompts from attribute lists. Resolves external fields to their final attribute definition (so a field pointing at a password on another class is recognized) and returns whether the value may be included in a prompt. Complements `GetFilteredAttributeValues()` (which reads *values*) with a check-only variant for callers that filter *lists* of attribute codes.
 
 **Fixed:**
