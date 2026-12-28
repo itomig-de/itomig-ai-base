@@ -378,6 +378,39 @@ Unlike the chat engines, embedding engines are **not** discovered via `Interface
 
 - **EmbeddingService** (`src/Service/EmbeddingService.php`): **New in 26.3.0.** Thin wrapper around an `iEmbeddingEngineInterface` engine's LLPhant generator. Provides `GetEmbedding(string $sMessage): array` for a single text, `GetEmbeddingsForTexts(array $aTexts): array` for a batch keyed by the caller's own array keys, and `GetEmbeddingsForChunkedTexts(array $aChunkedTexts): array` for pre-chunked documents (nested by chunk number). `GetEmbeddingGeneratorMaxBatchSize()` and `GetEmbeddingLength()` expose the engine's batching limit and vector dimensionality. Intended for consumer extensions building retrieval/similarity features (e.g. semantic search over tickets or FAQ entries); this extension does not persist or index embeddings itself.
 
+- **DecisionService** (`src/Service/DecisionService.php`): **New in 26.4.0.** Validates named Noul, Choice and Score questions and returns LLPhant's `NoulAnswer`, `ChoiceAnswer` and `ScoreAnswer` instances in `DecisionResponse::$aAnswers`, keyed by your question IDs. Provider metadata, including token usage, is in `DecisionResponse::$aMetadata`. Choice criteria support 1 to 255 options. Only the answer class is checked against the question type, not the answer values. `DecideNoul()`, `DecideChoice()` and `DecideScore()` return a single answer and infer the `type` of the targeted question if it is omitted; all other questions need an explicit `type`. This service is separate from `AIService` and **does not run guardrails**.
+
+Example:
+
+```php
+use Itomig\iTop\Extension\AIBase\Engine\Decision\JevClassifierDecisionEngine;
+use Itomig\iTop\Extension\AIBase\Request\DecisionRequest;
+use Itomig\iTop\Extension\AIBase\Service\DecisionService;
+
+$oEngine = JevClassifierDecisionEngine::GetEngine([
+    'api_key' => 'YOUR_API_KEY',
+    'model' => 'jev-latest',
+    // Optional, defaults to TypeSafe. For OpenRouter: 'https://openrouter.ai/api/v1'
+    'url' => 'https://api.typesafe.ai/v1',
+]);
+$oDecisionService = new DecisionService($oEngine);
+$oResponse = $oDecisionService->Decide(new DecisionRequest(
+    mState: ['description' => 'My card was charged twice.'],
+    aQuestions: [
+        'category' => [
+            'type' => 'choice',
+            'instructions' => 'Choose the correct category.',
+            'criteria' => [
+                'billing' => 'Charges, invoices, and payment problems.',
+                'support' => 'General product questions and help.',
+            ],
+        ],
+    ],
+));
+```
+
+Invalid requests raise `InvalidArgumentException` before any call. Provider failures raise `AIAuthException`, `AIRateLimitException`, `AIContextWindowException` or `AINetworkException`, and unusable responses raise `AIResponseException`.
+
 ### Helper Classes
 
 - **AIBaseHelper** (`src/Helper/AIBaseHelper.php`): Utility functions for AI interactions
@@ -886,6 +919,7 @@ If adding additional response processing, add it to the `AIBaseHelper` class.
 ### 26.4.0 (TBD)
 
 **New:**
+- Decision API: `DecisionService`, `DecisionRequest`, `DecisionResponse` and the `JevClassifierDecisionEngine` for Noul, Choice and Score questions. `AIService`, `EmbeddingService` and `DecisionService` implement the new marker interface `iAIBaseServiceInterface`.
 - `AIVisionHelper` — the image payload contract of image input (per-image size limit, supported media types, media type detection from the bytes, base64 and MIME validation) is public for consumers of ai-base: `detectMediaType()`, `validateImage()`, `normalizeImages()`, constants `MAX_VISION_IMAGE_BYTES` and `SUPPORTED_MEDIA_TYPES`. Consumers can validate images before `ContinueConversation()` and skip a single invalid image instead of failing the whole turn; the engines validate through the same helper.
 - `AIObjectTools::IsAttributeSafeForAI(DBObject $oObject, string $sAttCode): bool` — a `public static` single authority for credential filtering, for extensions building AI prompts from attribute lists. Resolves external fields to their final attribute definition (so a field pointing at a password on another class is recognized) and returns whether the value may be included in a prompt. Complements `GetFilteredAttributeValues()` (which reads *values*) with a check-only variant for callers that filter *lists* of attribute codes.
 

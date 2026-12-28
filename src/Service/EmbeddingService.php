@@ -12,7 +12,7 @@ use LLPhant\Embeddings\EmbeddingGenerator\EmbeddingGeneratorInterface;
  * @license     http://opensource.org/licenses/AGPL-3.0
  */
 
-class EmbeddingService
+class EmbeddingService implements iAIBaseServiceInterface
 {
 	private EmbeddingGeneratorInterface $embeddingGenerator;
 
