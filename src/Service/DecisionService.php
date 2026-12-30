@@ -123,15 +123,6 @@ class DecisionService implements iAIBaseServiceInterface
 	 */
 	private function ExecuteDecision(DecisionRequest $oRequest, array $aQuestions): DecisionResponse
 	{
-		// Logs must stay free of state, question and answer contents
-		$aLogContext = [
-			'engine' => $this->oDecisionEngine::GetEngineName(),
-			'question_types' => array_count_values(array_map(
-				static fn (DecisionQuestion $oQuestion) => substr(strrchr($oQuestion::class, '\\'), 1),
-				array_values($aQuestions)
-			)),
-		];
-
 		try {
 			$oEngineResponse = $this->oDecisionEngine->Decide($oRequest);
 		} catch (\Throwable $e) {
@@ -139,24 +130,43 @@ class DecisionService implements iAIBaseServiceInterface
 			IssueLog::Error(
 				__METHOD__.': Decision engine call failed.',
 				AIBaseHelper::MODULE_CODE,
-				$aLogContext + ['exception' => get_class($e), 'code' => $e->getCode()]
+				$this->GetLogContext($aQuestions) + ['exception' => get_class($e), 'code' => $e->getCode()]
 			);
 			throw $e;
 		}
 
-		$aLogContext += array_intersect_key($oEngineResponse->aMetadata, ['provider' => true, 'model' => true]);
 		try {
 			$this->ValidateResponse($aQuestions, $oEngineResponse);
 		} catch (AIResponseException $e) {
+			// The reason is logged, so validation messages must never quote request or answer contents
 			IssueLog::Error(
 				__METHOD__.': Invalid decision provider response.',
 				AIBaseHelper::MODULE_CODE,
-				$aLogContext + ['reason' => $e->getMessage()]
+				$this->GetLogContext($aQuestions)
+					+ array_intersect_key($oEngineResponse->aMetadata, ['provider' => true, 'model' => true])
+					+ ['reason' => $e->getMessage()]
 			);
 			throw $e;
 		}
 
 		return $oEngineResponse;
+	}
+
+	/**
+	 * Diagnostics that are safe to log: no state, question or answer contents.
+	 *
+	 * @param array<array-key, DecisionQuestion> $aQuestions
+	 * @return array<string, mixed>
+	 */
+	private function GetLogContext(array $aQuestions): array
+	{
+		return [
+			'engine' => $this->oDecisionEngine::GetEngineName(),
+			'question_types' => array_count_values(array_map(
+				static fn (DecisionQuestion $oQuestion) => substr(strrchr($oQuestion::class, '\\'), 1),
+				array_values($aQuestions)
+			)),
+		];
 	}
 
 	/**
