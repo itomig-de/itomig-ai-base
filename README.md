@@ -388,7 +388,7 @@ Unlike the chat engines, embedding engines are **not** discovered via `Interface
   | `ChoiceQuestion` | 1 to 255 descriptions, keyed by option name | `ChoiceAnswer` | `$sChoice`, `$aProbabilities`, `$fConfidence` |
   | `ScoreQuestion` | 1 to 10 ordered level descriptions | `ScoreAnswer` | `$fScore`, `$aLegend`, `$aProbabilities`, `$fConfidence` |
 
-  Provider metadata, including token usage, is in `DecisionResponse::$aMetadata`. Answers that break the provider contract raise `AIResponseException`: the class must match the question; probabilities and confidence must be finite numbers from 0 to 1; a Choice must select a requested option; a Score must lie between 0 and the last level (fractions allowed), with a legend matching the requested levels. Choice and Score probabilities must cover exactly the requested options or levels. The provider's calculations (probability sum, selected option, score, confidence) are not checked. `DecideNoul()`, `DecideChoice()` and `DecideScore()` take a request and a question ID and return that single answer.
+  Provider metadata, including token usage, is in `DecisionResponse::$aMetadata`. Answers that break the provider contract raise `AIResponseException`: the class must match the question; probabilities and confidence must be finite numbers from 0 to 1; a Choice must select a requested option; a Score must lie between 0 and the last level (fractions allowed), with a legend matching the requested levels. Choice and Score probabilities must cover exactly the requested options or levels. Provider-side calculations are not recomputed. Validation is limited to structural and semantic constraints. `DecideNoul()`, `DecideChoice()` and `DecideScore()` take a request and a question ID and return that single answer.
 
 Example:
 
@@ -424,6 +424,34 @@ echo $oAnswer->sChoice.' ('.$oAnswer->fConfidence.')';
 ```
 
 Invalid requests raise `InvalidArgumentException` before any call. Provider failures raise `AIAuthException`, `AIRateLimitException`, `AIContextWindowException` or `AINetworkException`, and unusable responses raise `AIResponseException`.
+
+#### Obtaining a `DecisionService` without depending on an engine
+
+AI Base does not yet read a decision engine from its own configuration. To keep your code independent of the adapter, read the engine class from your module's settings and build the service in one place. The rest of your code only needs `DecisionService` and the question and answer classes.
+
+```php
+use Itomig\iTop\Extension\AIBase\Engine\Decision\iAIDecisionEngineInterface;
+use Itomig\iTop\Extension\AIBase\Exception\AIConfigurationException;
+use Itomig\iTop\Extension\AIBase\Service\DecisionService;
+
+$sEngineClass = MetaModel::GetModuleSetting('my-module', 'decision_engine.class', '');
+if (!is_a($sEngineClass, iAIDecisionEngineInterface::class, true)) {
+    throw new AIConfigurationException('No valid decision engine is configured.');
+}
+$oDecisionService = new DecisionService($sEngineClass::GetEngine(
+    MetaModel::GetModuleSetting('my-module', 'decision_engine.configuration', [])
+));
+```
+
+The administrator selects the adapter in the iTop configuration file:
+
+```php
+'my-module' => array(
+    'decision_engine.class' => 'Itomig\iTop\Extension\AIBase\Engine\Decision\JevClassifierDecisionEngine',
+    'decision_engine.configuration' => array('api_key' => 'YOUR_API_KEY'),
+),
+```
+
 
 ### Helper Classes
 

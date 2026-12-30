@@ -7,8 +7,10 @@
 
 namespace Itomig\iTop\Extension\AIBase\Service;
 
+use IssueLog;
 use Itomig\iTop\Extension\AIBase\Exception\AIResponseException;
 use Itomig\iTop\Extension\AIBase\Engine\Decision\iAIDecisionEngineInterface;
+use Itomig\iTop\Extension\AIBase\Helper\AIBaseHelper;
 use Itomig\iTop\Extension\AIBase\Request\Decision\ChoiceQuestion;
 use Itomig\iTop\Extension\AIBase\Request\Decision\DecisionQuestion;
 use Itomig\iTop\Extension\AIBase\Request\Decision\NoulQuestion;
@@ -121,7 +123,49 @@ class DecisionService implements iAIBaseServiceInterface
 	 */
 	private function ExecuteDecision(DecisionRequest $oRequest, array $aQuestions): DecisionResponse
 	{
-		$oEngineResponse = $this->oDecisionEngine->Decide($oRequest);
+		// Logs must stay free of state, question and answer contents
+		$aLogContext = [
+			'engine' => $this->oDecisionEngine::GetEngineName(),
+			'question_types' => array_count_values(array_map(
+				static fn (DecisionQuestion $oQuestion) => substr(strrchr($oQuestion::class, '\\'), 1),
+				array_values($aQuestions)
+			)),
+		];
+
+		try {
+			$oEngineResponse = $this->oDecisionEngine->Decide($oRequest);
+		} catch (\Throwable $e) {
+			// The exception message is left out: it may quote the provider's response body
+			IssueLog::Error(
+				__METHOD__.': Decision engine call failed.',
+				AIBaseHelper::MODULE_CODE,
+				$aLogContext + ['exception' => get_class($e), 'code' => $e->getCode()]
+			);
+			throw $e;
+		}
+
+		$aLogContext += array_intersect_key($oEngineResponse->aMetadata, ['provider' => true, 'model' => true]);
+		try {
+			$this->ValidateResponse($aQuestions, $oEngineResponse);
+		} catch (AIResponseException $e) {
+			IssueLog::Error(
+				__METHOD__.': Invalid decision provider response.',
+				AIBaseHelper::MODULE_CODE,
+				$aLogContext + ['reason' => $e->getMessage()]
+			);
+			throw $e;
+		}
+
+		return $oEngineResponse;
+	}
+
+	/**
+	 * @param array<array-key, DecisionQuestion> $aQuestions
+	 *
+	 * @throws AIResponseException
+	 */
+	private function ValidateResponse(array $aQuestions, DecisionResponse $oEngineResponse): void
+	{
 		$aExpectedIds = array_keys($aQuestions);
 		$aEngineAnswers = $oEngineResponse->aAnswers;
 		if (count($aEngineAnswers) !== count($aExpectedIds)
@@ -139,8 +183,6 @@ class DecisionService implements iAIBaseServiceInterface
 			$oHandler = $this->aDecisionTypeHandlers[$oQuestion::class];
 			$oHandler->ValidateAnswer($oQuestion, $oAnswer);
 		}
-
-		return $oEngineResponse;
 	}
 
 	/**
