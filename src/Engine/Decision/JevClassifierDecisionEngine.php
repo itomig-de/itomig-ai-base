@@ -15,11 +15,24 @@ use Itomig\iTop\Extension\AIBase\Exception\AIEngineException;
 use Itomig\iTop\Extension\AIBase\Exception\AINetworkException;
 use Itomig\iTop\Extension\AIBase\Exception\AIRateLimitException;
 use Itomig\iTop\Extension\AIBase\Exception\AIResponseException;
+use Itomig\iTop\Extension\AIBase\Request\Decision\ChoiceQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\DecisionQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\NoulQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\ScoreQuestion;
+use Itomig\iTop\Extension\AIBase\Result\Decision\ChoiceAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\NoulAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\ScoreAnswer;
+use LLPhant\Classification\Answer as JevAnswer;
+use LLPhant\Classification\ChoiceAnswer as JevChoiceAnswer;
 use LLPhant\Classification\ChoiceType;
 use LLPhant\Classification\JevClassifier;
 use LLPhant\Classification\JevConfig;
+use LLPhant\Classification\NoulAnswer as JevNoulAnswer;
 use LLPhant\Classification\NoulCriteria;
 use LLPhant\Classification\NoulType;
+use LLPhant\Classification\QuestionType;
+use LLPhant\Classification\ScoreAnswer as JevScoreAnswer;
 use LLPhant\Classification\ScoreType;
 use LLPhant\Exception\HttpException;
 use Psr\Http\Client\ClientExceptionInterface;
@@ -63,18 +76,8 @@ final class JevClassifierDecisionEngine extends GenericDecisionEngine
 			? $mState
 			: json_encode($mState, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 		$aJevQuestions = [];
-		foreach ($aQuestions as $sQuestionId => $aQuestion) {
-			$aJevQuestions[$sQuestionId] = match ($aQuestion['type']) {
-				'noul' => new NoulType(
-					$aQuestion['instructions'],
-					isset($aQuestion['criteria'])
-						? new NoulCriteria($aQuestion['criteria']['true'], $aQuestion['criteria']['false'])
-						: null
-				),
-				'choice' => new ChoiceType($aQuestion['instructions'], $aQuestion['criteria']),
-				'score' => new ScoreType($aQuestion['instructions'], $aQuestion['criteria']),
-				default => throw new \InvalidArgumentException('Unsupported Jev question type.'),
-			};
+		foreach ($aQuestions as $sQuestionId => $oQuestion) {
+			$aJevQuestions[$sQuestionId] = $this->ToJevQuestion($oQuestion);
 		}
 
 		try {
@@ -102,9 +105,43 @@ final class JevClassifierDecisionEngine extends GenericDecisionEngine
 		}
 
 		return [
-			'answers' => $aJevAnswers,
+			'answers' => array_map($this->FromJevAnswer(...), $aJevAnswers),
 			'metadata' => ['usage' => $aUsage],
 		];
+	}
+
+	private function ToJevQuestion(DecisionQuestion $oQuestion): QuestionType
+	{
+		return match (true) {
+			$oQuestion instanceof NoulQuestion => new NoulType(
+				$oQuestion->sInstructions,
+				$oQuestion->oCriteria === null
+					? null
+					: new NoulCriteria($oQuestion->oCriteria->sTrue, $oQuestion->oCriteria->sFalse)
+			),
+			$oQuestion instanceof ChoiceQuestion => new ChoiceType($oQuestion->sInstructions, $oQuestion->aCriteria),
+			$oQuestion instanceof ScoreQuestion => new ScoreType($oQuestion->sInstructions, $oQuestion->aCriteria),
+			default => throw new \InvalidArgumentException('Unsupported Jev question type.'),
+		};
+	}
+
+	private function FromJevAnswer(JevAnswer $oAnswer): DecisionAnswer
+	{
+		return match (true) {
+			$oAnswer instanceof JevNoulAnswer => new NoulAnswer($oAnswer->score),
+			$oAnswer instanceof JevChoiceAnswer => new ChoiceAnswer(
+				$oAnswer->choice,
+				$oAnswer->probabilities,
+				$oAnswer->confidence
+			),
+			$oAnswer instanceof JevScoreAnswer => new ScoreAnswer(
+				$oAnswer->score,
+				$oAnswer->legend,
+				$oAnswer->probabilities,
+				$oAnswer->confidence
+			),
+			default => throw new AIResponseException('The decision provider returned an invalid answer.'),
+		};
 	}
 
 	private function ClassifyHttpException(HttpException $e): AIEngineException

@@ -9,23 +9,27 @@ namespace Itomig\iTop\Extension\AIBase\Service;
 
 use Itomig\iTop\Extension\AIBase\Exception\AIResponseException;
 use Itomig\iTop\Extension\AIBase\Engine\Decision\iAIDecisionEngineInterface;
+use Itomig\iTop\Extension\AIBase\Request\Decision\ChoiceQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\DecisionQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\NoulQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\ScoreQuestion;
 use Itomig\iTop\Extension\AIBase\Request\DecisionRequest;
+use Itomig\iTop\Extension\AIBase\Result\Decision\ChoiceAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
 use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionResponse;
+use Itomig\iTop\Extension\AIBase\Result\Decision\NoulAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\ScoreAnswer;
 use Itomig\iTop\Extension\AIBase\Service\DecisionType\ChoiceDecisionTypeHandler;
 use Itomig\iTop\Extension\AIBase\Service\DecisionType\iAIDecisionTypeHandlerInterface;
 use Itomig\iTop\Extension\AIBase\Service\DecisionType\NoulDecisionTypeHandler;
 use Itomig\iTop\Extension\AIBase\Service\DecisionType\ScoreDecisionTypeHandler;
-use LLPhant\Classification\Answer;
-use LLPhant\Classification\ChoiceAnswer;
-use LLPhant\Classification\NoulAnswer;
-use LLPhant\Classification\ScoreAnswer;
 
 class DecisionService implements iAIBaseServiceInterface
 {
 	private iAIDecisionEngineInterface $oDecisionEngine;
 
 	/**
-	 * @var array<string, iAIDecisionTypeHandlerInterface>
+	 * @var array<class-string<DecisionQuestion>, iAIDecisionTypeHandlerInterface> Keyed by question class
 	 */
 	private array $aDecisionTypeHandlers;
 
@@ -38,7 +42,7 @@ class DecisionService implements iAIBaseServiceInterface
 			new ChoiceDecisionTypeHandler(),
 			new ScoreDecisionTypeHandler(),
 		] as $oHandler) {
-			$this->aDecisionTypeHandlers[$oHandler->GetType()] = $oHandler;
+			$this->aDecisionTypeHandlers[$oHandler->GetQuestionClass()] = $oHandler;
 		}
 	}
 
@@ -51,7 +55,7 @@ class DecisionService implements iAIBaseServiceInterface
 
 	public function DecideNoul(DecisionRequest $oRequest, string $sQuestionId): NoulAnswer
 	{
-		$oAnswer = $this->GetAnswerOfType($oRequest, $sQuestionId, 'noul');
+		$oAnswer = $this->GetAnswerOfType($oRequest, $sQuestionId, NoulQuestion::class);
 		if (!($oAnswer instanceof NoulAnswer)) {
 			throw new AIResponseException('The decision response does not contain a Noul answer.');
 		}
@@ -61,7 +65,7 @@ class DecisionService implements iAIBaseServiceInterface
 
 	public function DecideChoice(DecisionRequest $oRequest, string $sQuestionId): ChoiceAnswer
 	{
-		$oAnswer = $this->GetAnswerOfType($oRequest, $sQuestionId, 'choice');
+		$oAnswer = $this->GetAnswerOfType($oRequest, $sQuestionId, ChoiceQuestion::class);
 		if (!($oAnswer instanceof ChoiceAnswer)) {
 			throw new AIResponseException('The decision response does not contain a Choice answer.');
 		}
@@ -71,7 +75,7 @@ class DecisionService implements iAIBaseServiceInterface
 
 	public function DecideScore(DecisionRequest $oRequest, string $sQuestionId): ScoreAnswer
 	{
-		$oAnswer = $this->GetAnswerOfType($oRequest, $sQuestionId, 'score');
+		$oAnswer = $this->GetAnswerOfType($oRequest, $sQuestionId, ScoreQuestion::class);
 		if (!($oAnswer instanceof ScoreAnswer)) {
 			throw new AIResponseException('The decision response does not contain a Score answer.');
 		}
@@ -80,7 +84,7 @@ class DecisionService implements iAIBaseServiceInterface
 	}
 
 	/**
-	 * @return array<string, array<string, mixed>>
+	 * @return array<array-key, DecisionQuestion>
 	 */
 	private function ValidateRequest(DecisionRequest $oRequest): array
 	{
@@ -95,26 +99,25 @@ class DecisionService implements iAIBaseServiceInterface
 		}
 
 		$aQuestions = [];
-		foreach ($oRequest->aQuestions as $sQuestionId => $aQuestion) {
+		foreach ($oRequest->aQuestions as $sQuestionId => $oQuestion) {
 			$sQuestionId = (string) $sQuestionId;
-			if (trim($sQuestionId) === '' || !is_array($aQuestion)) {
+			if (trim($sQuestionId) === '' || !($oQuestion instanceof DecisionQuestion)) {
 				throw new \InvalidArgumentException('Decision questions must have a non-empty ID and a question definition.');
 			}
 
-			$sType = $aQuestion['type'] ?? null;
-			$oHandler = is_string($sType) ? ($this->aDecisionTypeHandlers[$sType] ?? null) : null;
+			$oHandler = $this->aDecisionTypeHandlers[$oQuestion::class] ?? null;
 			if (!($oHandler instanceof iAIDecisionTypeHandlerInterface)) {
 				throw new \InvalidArgumentException('Unsupported decision question type.');
 			}
-			$oHandler->ValidateQuestion($aQuestion);
-			$aQuestions[$sQuestionId] = $aQuestion;
+			$oHandler->ValidateQuestion($oQuestion);
+			$aQuestions[$sQuestionId] = $oQuestion;
 		}
 
 		return $aQuestions;
 	}
 
 	/**
-	 * @param array<string, array<string, mixed>> $aQuestions
+	 * @param array<array-key, DecisionQuestion> $aQuestions
 	 */
 	private function ExecuteDecision(DecisionRequest $oRequest, array $aQuestions): DecisionResponse
 	{
@@ -127,35 +130,30 @@ class DecisionService implements iAIBaseServiceInterface
 			throw new AIResponseException('The decision provider returned answers that do not match the requested questions.');
 		}
 
-		foreach ($aQuestions as $sQuestionId => $aQuestion) {
+		foreach ($aQuestions as $sQuestionId => $oQuestion) {
 			$oAnswer = $aEngineAnswers[$sQuestionId] ?? null;
-			if (!($oAnswer instanceof Answer)) {
+			if (!($oAnswer instanceof DecisionAnswer)) {
 				throw new AIResponseException('The decision provider returned an invalid answer.');
 			}
 
-			$oHandler = $this->aDecisionTypeHandlers[$aQuestion['type']];
-			$oHandler->ValidateAnswer($aQuestion, $oAnswer);
+			$oHandler = $this->aDecisionTypeHandlers[$oQuestion::class];
+			$oHandler->ValidateAnswer($oQuestion, $oAnswer);
 		}
 
 		return $oEngineResponse;
 	}
 
+	/**
+	 * @param class-string<DecisionQuestion> $sExpectedClass
+	 */
 	private function GetAnswerOfType(
 		DecisionRequest $oRequest,
 		string $sQuestionId,
-		string $sExpectedType
-	): Answer {
-		$aRequestQuestions = $oRequest->aQuestions;
-		if (array_key_exists($sQuestionId, $aRequestQuestions)
-			&& is_array($aRequestQuestions[$sQuestionId])
-			&& !array_key_exists('type', $aRequestQuestions[$sQuestionId])) {
-			$aRequestQuestions[$sQuestionId]['type'] = $sExpectedType;
-			$oRequest = new DecisionRequest($oRequest->mState, $aRequestQuestions);
-		}
-
+		string $sExpectedClass
+	): DecisionAnswer {
 		$aQuestions = $this->ValidateRequest($oRequest);
-		if (!isset($aQuestions[$sQuestionId]) || $aQuestions[$sQuestionId]['type'] !== $sExpectedType) {
-			throw new \InvalidArgumentException("Question '$sQuestionId' is not of type '$sExpectedType'.");
+		if (!isset($aQuestions[$sQuestionId]) || !($aQuestions[$sQuestionId] instanceof $sExpectedClass)) {
+			throw new \InvalidArgumentException("Question '$sQuestionId' is not of type '$sExpectedClass'.");
 		}
 
 		return $this->ExecuteDecision($oRequest, $aQuestions)->aAnswers[$sQuestionId];

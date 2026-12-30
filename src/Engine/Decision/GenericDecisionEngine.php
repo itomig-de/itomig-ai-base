@@ -10,9 +10,10 @@ declare(strict_types=1);
 namespace Itomig\iTop\Extension\AIBase\Engine\Decision;
 
 use Itomig\iTop\Extension\AIBase\Exception\AIResponseException;
+use Itomig\iTop\Extension\AIBase\Request\Decision\DecisionQuestion;
 use Itomig\iTop\Extension\AIBase\Request\DecisionRequest;
+use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
 use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionResponse;
-use LLPhant\Classification\Answer;
 
 abstract class GenericDecisionEngine implements iAIDecisionEngineInterface
 {
@@ -32,7 +33,7 @@ abstract class GenericDecisionEngine implements iAIDecisionEngineInterface
 		}
 		$aAnswers = [];
 		foreach ($mProviderAnswers as $mQuestionId => $oAnswer) {
-			if (!($oAnswer instanceof Answer)) {
+			if (!($oAnswer instanceof DecisionAnswer)) {
 				throw new AIResponseException('The decision provider returned an invalid answer.');
 			}
 			$aAnswers[$mQuestionId] = $oAnswer;
@@ -55,7 +56,7 @@ abstract class GenericDecisionEngine implements iAIDecisionEngineInterface
 	}
 
 	/**
-	 * @param array<string, array<string, mixed>> $aQuestions
+	 * @param array<array-key, DecisionQuestion> $aQuestions
 	 * @return array<string, mixed>
 	 */
 	abstract protected function GetAnswers(string|array $mState, array $aQuestions): array;

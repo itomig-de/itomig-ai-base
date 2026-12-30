@@ -378,12 +378,23 @@ Unlike the chat engines, embedding engines are **not** discovered via `Interface
 
 - **EmbeddingService** (`src/Service/EmbeddingService.php`): **New in 26.3.0.** Thin wrapper around an `iEmbeddingEngineInterface` engine's LLPhant generator. Provides `GetEmbedding(string $sMessage): array` for a single text, `GetEmbeddingsForTexts(array $aTexts): array` for a batch keyed by the caller's own array keys, and `GetEmbeddingsForChunkedTexts(array $aChunkedTexts): array` for pre-chunked documents (nested by chunk number). `GetEmbeddingGeneratorMaxBatchSize()` and `GetEmbeddingLength()` expose the engine's batching limit and vector dimensionality. Intended for consumer extensions building retrieval/similarity features (e.g. semantic search over tickets or FAQ entries); this extension does not persist or index embeddings itself.
 
-- **DecisionService** (`src/Service/DecisionService.php`): **New in 26.4.0.** Validates named Noul, Choice and Score questions and returns LLPhant's `NoulAnswer`, `ChoiceAnswer` and `ScoreAnswer` instances in `DecisionResponse::$aAnswers`, keyed by your question IDs. Provider metadata, including token usage, is in `DecisionResponse::$aMetadata`. Choice criteria support 1 to 255 options. Only the answer class is checked against the question type, not the answer values. `DecideNoul()`, `DecideChoice()` and `DecideScore()` return a single answer and infer the `type` of the targeted question if it is omitted; all other questions need an explicit `type`. This service is separate from `AIService` and **does not run guardrails**.
+- **DecisionService** (`src/Service/DecisionService.php`): **New in 26.4.0.** Asks a dedicated decision (System One) model typed questions about a state: instead of generating text, such a model returns typed answers with calibrated probabilities. Chat models are not supported. This service is separate from `AIService` and **does not run guardrails**.
+
+  Questions are passed to `DecisionRequest` keyed by your question IDs, and answers come back in `DecisionResponse::$aAnswers` under the same IDs. Questions live in the `Request\Decision` namespace, answers in `Result\Decision`:
+
+  | Question | Criteria | Answer | Answer properties |
+  |---|---|---|---|
+  | `NoulQuestion` | optional `NoulCriteria` (descriptions of true and false) | `NoulAnswer` | `$fProbability`, from 0 to 1, that the statement is true. Your code chooses the threshold |
+  | `ChoiceQuestion` | 1 to 255 descriptions, keyed by option name | `ChoiceAnswer` | `$sChoice`, `$aProbabilities`, `$fConfidence` |
+  | `ScoreQuestion` | 1 to 10 ordered level descriptions | `ScoreAnswer` | `$fScore`, `$aLegend`, `$aProbabilities`, `$fConfidence` |
+
+  Provider metadata, including token usage, is in `DecisionResponse::$aMetadata`. Only the answer class is checked against the question class, not the answer values. `DecideNoul()`, `DecideChoice()` and `DecideScore()` take a request and a question ID and return that single answer.
 
 Example:
 
 ```php
 use Itomig\iTop\Extension\AIBase\Engine\Decision\JevClassifierDecisionEngine;
+use Itomig\iTop\Extension\AIBase\Request\Decision\ChoiceQuestion;
 use Itomig\iTop\Extension\AIBase\Request\DecisionRequest;
 use Itomig\iTop\Extension\AIBase\Service\DecisionService;
 
@@ -397,16 +408,19 @@ $oDecisionService = new DecisionService($oEngine);
 $oResponse = $oDecisionService->Decide(new DecisionRequest(
     mState: ['description' => 'My card was charged twice.'],
     aQuestions: [
-        'category' => [
-            'type' => 'choice',
-            'instructions' => 'Choose the correct category.',
-            'criteria' => [
+        'category' => new ChoiceQuestion(
+            'Choose the correct category.',
+            [
                 'billing' => 'Charges, invoices, and payment problems.',
                 'support' => 'General product questions and help.',
             ],
-        ],
+        ),
     ],
 ));
+
+/** @var \Itomig\iTop\Extension\AIBase\Result\Decision\ChoiceAnswer $oAnswer */
+$oAnswer = $oResponse->aAnswers['category'];
+echo $oAnswer->sChoice.' ('.$oAnswer->fConfidence.')';
 ```
 
 Invalid requests raise `InvalidArgumentException` before any call. Provider failures raise `AIAuthException`, `AIRateLimitException`, `AIContextWindowException` or `AINetworkException`, and unusable responses raise `AIResponseException`.
@@ -919,7 +933,7 @@ If adding additional response processing, add it to the `AIBaseHelper` class.
 ### 26.4.0 (TBD)
 
 **New:**
-- Decision API: `DecisionService`, `DecisionRequest`, `DecisionResponse` and the `JevClassifierDecisionEngine` for Noul, Choice and Score questions. `AIService`, `EmbeddingService` and `DecisionService` implement the new marker interface `iAIBaseServiceInterface`.
+- Decision API: `DecisionService`, `DecisionRequest`, `DecisionResponse`, typed Noul, Choice and Score question and answer classes, and the `JevClassifierDecisionEngine`. `AIService`, `EmbeddingService` and `DecisionService` implement the new marker interface `iAIBaseServiceInterface`.
 - `AIVisionHelper` — the image payload contract of image input (per-image size limit, supported media types, media type detection from the bytes, base64 and MIME validation) is public for consumers of ai-base: `detectMediaType()`, `validateImage()`, `normalizeImages()`, constants `MAX_VISION_IMAGE_BYTES` and `SUPPORTED_MEDIA_TYPES`. Consumers can validate images before `ContinueConversation()` and skip a single invalid image instead of failing the whole turn; the engines validate through the same helper.
 - `AIObjectTools::IsAttributeSafeForAI(DBObject $oObject, string $sAttCode): bool` — a `public static` single authority for credential filtering, for extensions building AI prompts from attribute lists. Resolves external fields to their final attribute definition (so a field pointing at a password on another class is recognized) and returns whether the value may be included in a prompt. Complements `GetFilteredAttributeValues()` (which reads *values*) with a check-only variant for callers that filter *lists* of attribute codes.
 

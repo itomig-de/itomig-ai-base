@@ -10,36 +10,24 @@ declare(strict_types=1);
 namespace Itomig\iTop\Extension\AIBase\Service\DecisionType;
 
 use Itomig\iTop\Extension\AIBase\Exception\AIResponseException;
-use LLPhant\Classification\Answer;
-use LLPhant\Classification\NoulAnswer;
+use Itomig\iTop\Extension\AIBase\Request\Decision\DecisionQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\NoulQuestion;
+use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\NoulAnswer;
 
-final class NoulDecisionTypeHandler extends AbstractDecisionTypeHandler
+final class NoulDecisionTypeHandler implements iAIDecisionTypeHandlerInterface
 {
-	public function GetType(): string
+	public function GetQuestionClass(): string
 	{
-		return 'noul';
+		return NoulQuestion::class;
 	}
 
-	public function ValidateQuestion(array $aQuestion): void
+	public function ValidateQuestion(DecisionQuestion $oQuestion): void
 	{
-		$this->ValidateInstructions($aQuestion);
-		$aCriteria = $aQuestion['criteria'] ?? null;
-		if ($aCriteria === null) {
-			return;
-		}
-		if (!is_array($aCriteria) || array_diff(['true', 'false'], array_keys($aCriteria)) !== []
-			|| array_diff(array_keys($aCriteria), ['true', 'false']) !== []) {
-			throw new \InvalidArgumentException('Noul criteria must contain only the true and false descriptions.');
-		}
-
-		foreach (['true', 'false'] as $sOutcome) {
-			if (!is_string($aCriteria[$sOutcome])) {
-				throw new \InvalidArgumentException('Noul true and false criteria must be strings.');
-			}
-		}
+		// The NoulQuestion constructor already enforces the whole definition
 	}
 
-	public function ValidateAnswer(array $aQuestion, Answer $oAnswer): void
+	public function ValidateAnswer(DecisionQuestion $oQuestion, DecisionAnswer $oAnswer): void
 	{
 		if (!($oAnswer instanceof NoulAnswer)) {
 			throw new AIResponseException('The decision provider returned an invalid Noul answer.');

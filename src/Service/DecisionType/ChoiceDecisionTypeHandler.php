@@ -10,32 +10,35 @@ declare(strict_types=1);
 namespace Itomig\iTop\Extension\AIBase\Service\DecisionType;
 
 use Itomig\iTop\Extension\AIBase\Exception\AIResponseException;
-use LLPhant\Classification\Answer;
-use LLPhant\Classification\ChoiceAnswer;
+use Itomig\iTop\Extension\AIBase\Request\Decision\ChoiceQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\DecisionQuestion;
+use Itomig\iTop\Extension\AIBase\Result\Decision\ChoiceAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
 
-final class ChoiceDecisionTypeHandler extends AbstractDecisionTypeHandler
+final class ChoiceDecisionTypeHandler implements iAIDecisionTypeHandlerInterface
 {
-	public function GetType(): string
+	public function GetQuestionClass(): string
 	{
-		return 'choice';
+		return ChoiceQuestion::class;
 	}
 
-	public function ValidateQuestion(array $aQuestion): void
+	public function ValidateQuestion(DecisionQuestion $oQuestion): void
 	{
-		$this->ValidateInstructions($aQuestion);
-		$aCriteria = $aQuestion['criteria'] ?? null;
-		if (!is_array($aCriteria) || $aCriteria === [] || count($aCriteria) > 255) {
+		if (!($oQuestion instanceof ChoiceQuestion)) {
+			throw new \InvalidArgumentException('A Choice question was expected.');
+		}
+		if ($oQuestion->aCriteria === [] || count($oQuestion->aCriteria) > 255) {
 			throw new \InvalidArgumentException('Choice criteria must contain between 1 and 255 options.');
 		}
 
-		foreach ($aCriteria as $sOption => $sDescription) {
+		foreach ($oQuestion->aCriteria as $sOption => $sDescription) {
 			if (trim((string) $sOption) === '' || !is_string($sDescription) || trim($sDescription) === '') {
 				throw new \InvalidArgumentException('Choice option names and descriptions must be non-empty strings.');
 			}
 		}
 	}
 
-	public function ValidateAnswer(array $aQuestion, Answer $oAnswer): void
+	public function ValidateAnswer(DecisionQuestion $oQuestion, DecisionAnswer $oAnswer): void
 	{
 		if (!($oAnswer instanceof ChoiceAnswer)) {
 			throw new AIResponseException('The decision provider returned an invalid Choice answer.');

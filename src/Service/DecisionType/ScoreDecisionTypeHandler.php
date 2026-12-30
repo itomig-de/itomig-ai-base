@@ -10,21 +10,25 @@ declare(strict_types=1);
 namespace Itomig\iTop\Extension\AIBase\Service\DecisionType;
 
 use Itomig\iTop\Extension\AIBase\Exception\AIResponseException;
-use LLPhant\Classification\Answer;
-use LLPhant\Classification\ScoreAnswer;
+use Itomig\iTop\Extension\AIBase\Request\Decision\DecisionQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\ScoreQuestion;
+use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\ScoreAnswer;
 
-final class ScoreDecisionTypeHandler extends AbstractDecisionTypeHandler
+final class ScoreDecisionTypeHandler implements iAIDecisionTypeHandlerInterface
 {
-	public function GetType(): string
+	public function GetQuestionClass(): string
 	{
-		return 'score';
+		return ScoreQuestion::class;
 	}
 
-	public function ValidateQuestion(array $aQuestion): void
+	public function ValidateQuestion(DecisionQuestion $oQuestion): void
 	{
-		$this->ValidateInstructions($aQuestion);
-		$aCriteria = $aQuestion['criteria'] ?? null;
-		if (!is_array($aCriteria) || !array_is_list($aCriteria) || $aCriteria === [] || count($aCriteria) > 10) {
+		if (!($oQuestion instanceof ScoreQuestion)) {
+			throw new \InvalidArgumentException('A Score question was expected.');
+		}
+		$aCriteria = $oQuestion->aCriteria;
+		if (!array_is_list($aCriteria) || $aCriteria === [] || count($aCriteria) > 10) {
 			throw new \InvalidArgumentException('Score criteria must contain between 1 and 10 ordered levels.');
 		}
 
@@ -35,7 +39,7 @@ final class ScoreDecisionTypeHandler extends AbstractDecisionTypeHandler
 		}
 	}
 
-	public function ValidateAnswer(array $aQuestion, Answer $oAnswer): void
+	public function ValidateAnswer(DecisionQuestion $oQuestion, DecisionAnswer $oAnswer): void
 	{
 		if (!($oAnswer instanceof ScoreAnswer)) {
 			throw new AIResponseException('The decision provider returned an invalid Score answer.');

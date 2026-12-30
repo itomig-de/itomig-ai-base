@@ -14,7 +14,14 @@ use Itomig\iTop\Extension\AIBase\Exception\AIContextWindowException;
 use Itomig\iTop\Extension\AIBase\Exception\AINetworkException;
 use Itomig\iTop\Extension\AIBase\Exception\AIRateLimitException;
 use Itomig\iTop\Extension\AIBase\Exception\AIResponseException;
+use Itomig\iTop\Extension\AIBase\Request\Decision\ChoiceQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\NoulCriteria;
+use Itomig\iTop\Extension\AIBase\Request\Decision\NoulQuestion;
+use Itomig\iTop\Extension\AIBase\Request\Decision\ScoreQuestion;
 use Itomig\iTop\Extension\AIBase\Request\DecisionRequest;
+use Itomig\iTop\Extension\AIBase\Result\Decision\ChoiceAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\NoulAnswer;
+use Itomig\iTop\Extension\AIBase\Result\Decision\ScoreAnswer;
 use Itomig\iTop\Extension\AIBase\Service\DecisionService;
 
 /**
@@ -54,15 +61,18 @@ class DecisionIntegrationTest extends ItopTestCase
 		$oResponse = $this->CreateService(self::$sServerUrl.'/ok')->Decide(new DecisionRequest(
 			['title' => 'Charged twice'],
 			[
-				'urgent' => ['type' => 'noul', 'instructions' => 'Is it urgent?', 'criteria' => ['true' => 'Blocking', 'false' => 'Can wait']],
-				'category' => ['type' => 'choice', 'instructions' => 'Category?', 'criteria' => ['billing' => 'Payments', 'support' => 'Help']],
-				'severity' => ['type' => 'score', 'instructions' => 'Severity?', 'criteria' => ['Low', 'High']],
+				'urgent' => new NoulQuestion('Is it urgent?', new NoulCriteria('Blocking', 'Can wait')),
+				'category' => new ChoiceQuestion('Category?', ['billing' => 'Payments', 'support' => 'Help']),
+				'severity' => new ScoreQuestion('Severity?', ['Low', 'High']),
 			]
 		));
 
-		static::assertSame(0.9, $oResponse->aAnswers['urgent']->score);
-		static::assertSame('billing', $oResponse->aAnswers['category']->choice);
-		static::assertSame(1.5, $oResponse->aAnswers['severity']->score);
+		static::assertEquals(new NoulAnswer(0.9), $oResponse->aAnswers['urgent']);
+		static::assertEquals(
+			new ChoiceAnswer('billing', ['billing' => 0.5, 'support' => 0.5], 0.8),
+			$oResponse->aAnswers['category']
+		);
+		static::assertEquals(new ScoreAnswer(1.5, ['Low', 'High'], [0.5, 0.5], 0.7), $oResponse->aAnswers['severity']);
 		static::assertSame('127.0.0.1', $oResponse->aMetadata['provider']);
 		static::assertSame('test-model', $oResponse->aMetadata['model']);
 		static::assertSame(['input_tokens' => 12, 'output_tokens' => 3], $oResponse->aMetadata['usage']);
@@ -73,28 +83,30 @@ class DecisionIntegrationTest extends ItopTestCase
 		static::assertSame('test-model', $aRequest['body']['model']);
 		static::assertSame('{"title":"Charged twice"}', $aRequest['body']['state']);
 		static::assertSame(['urgent', 'category', 'severity'], array_keys($aRequest['body']['questions']));
+		static::assertSame(['true' => 'Blocking', 'false' => 'Can wait'], $aRequest['body']['questions']['urgent']['criteria']);
 		static::assertSame(['billing' => 'Payments', 'support' => 'Help'], $aRequest['body']['questions']['category']['criteria']);
 	}
 
 	/**
 	 * @dataProvider TypedHelperProvider
 	 */
-	public function testTypedHelpersInferTheQuestionType(string $sMethod, string $sType, array $aCriteria): void
+	public function testTypedHelpersReturnTheMatchingAnswer(string $sMethod, string $sType, \Closure $oQuestionFactory, string $sAnswerClass): void
 	{
-		$oRequest = new DecisionRequest('state', ['q' => ['instructions' => 'i', 'criteria' => $aCriteria]]);
+		$oRequest = new DecisionRequest('state', ['q' => $oQuestionFactory()]);
 
 		$oAnswer = $this->CreateService(self::$sServerUrl.'/ok')->$sMethod($oRequest, 'q');
 
-		static::assertSame($sType, $oAnswer->type);
+		static::assertInstanceOf($sAnswerClass, $oAnswer);
 		static::assertSame($sType, $this->GetReceivedRequests()[0]['body']['questions']['q']['type']);
 	}
 
 	public function TypedHelperProvider(): array
 	{
+		// Factories, because the extension classes are not autoloadable yet when providers run
 		return [
-			'noul' => ['DecideNoul', 'noul', ['true' => 'yes', 'false' => 'no']],
-			'choice' => ['DecideChoice', 'choice', ['a' => 'A', 'b' => 'B']],
-			'score' => ['DecideScore', 'score', ['Low', 'High']],
+			'noul' => ['DecideNoul', 'noul', static fn () => new NoulQuestion('i'), NoulAnswer::class],
+			'choice' => ['DecideChoice', 'choice', static fn () => new ChoiceQuestion('i', ['a' => 'A', 'b' => 'B']), ChoiceAnswer::class],
+			'score' => ['DecideScore', 'score', static fn () => new ScoreQuestion('i', ['Low', 'High']), ScoreAnswer::class],
 		];
 	}
 
@@ -178,7 +190,7 @@ class DecisionIntegrationTest extends ItopTestCase
 	{
 		try {
 			$this->CreateService(self::$sServerUrl.'/ok')->Decide(new DecisionRequest('state', [
-				'q' => ['type' => 'choice', 'instructions' => 'i', 'criteria' => []],
+				'q' => new ChoiceQuestion('i', []),
 			]));
 			static::fail('An exception was expected');
 		} catch (\InvalidArgumentException $e) {
@@ -198,13 +210,13 @@ class DecisionIntegrationTest extends ItopTestCase
 		$oEngine = JevClassifierDecisionEngine::GetEngine(['api_key' => $sApiKey, 'url' => (string) getenv('JEV_URL')]);
 
 		$oAnswer = (new DecisionService($oEngine))->DecideChoice(new DecisionRequest('My card was charged twice.', [
-			'category' => [
-				'instructions' => 'Choose the category.',
-				'criteria' => ['billing' => 'Payment problems.', 'network' => 'Connectivity problems.'],
-			],
+			'category' => new ChoiceQuestion(
+				'Choose the category.',
+				['billing' => 'Payment problems.', 'network' => 'Connectivity problems.']
+			),
 		]), 'category');
 
-		static::assertSame('billing', $oAnswer->choice);
+		static::assertSame('billing', $oAnswer->sChoice);
 	}
 
 	private function CreateService(string $sUrl): DecisionService
@@ -218,7 +230,7 @@ class DecisionIntegrationTest extends ItopTestCase
 
 	private function DecideOneNoul(string $sUrl): void
 	{
-		$this->CreateService($sUrl)->DecideNoul(new DecisionRequest('state', ['q' => ['instructions' => 'i']]), 'q');
+		$this->CreateService($sUrl)->DecideNoul(new DecisionRequest('state', ['q' => new NoulQuestion('i')]), 'q');
 	}
 
 	private function GetReceivedRequests(): array

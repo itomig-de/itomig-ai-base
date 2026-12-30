@@ -13,7 +13,7 @@ final class DecisionRequest
 {
 	/**
 	 * @param string|array<array-key, mixed> $mState
-	 * @param array<array-key, mixed> $aQuestions
+	 * @param array<array-key, mixed> $aQuestions DecisionQuestion instances, keyed by question ID
 	 */
 	public function __construct(
 		public readonly string|array $mState,

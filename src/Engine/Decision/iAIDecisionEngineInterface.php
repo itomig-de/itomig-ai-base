@@ -32,7 +32,7 @@ interface iAIDecisionEngineInterface
 	 * Executes a decision request.
 	 *
 	 * @param DecisionRequest $oRequest
-	 * @return DecisionResponse LLPhant answers and provider metadata.
+	 * @return DecisionResponse Typed answers and provider metadata.
 	 */
 	public function Decide(
 		DecisionRequest $oRequest

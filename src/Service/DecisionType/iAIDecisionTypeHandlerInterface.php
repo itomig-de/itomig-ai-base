@@ -9,19 +9,17 @@ declare(strict_types=1);
 
 namespace Itomig\iTop\Extension\AIBase\Service\DecisionType;
 
-use LLPhant\Classification\Answer;
+use Itomig\iTop\Extension\AIBase\Request\Decision\DecisionQuestion;
+use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
 
 interface iAIDecisionTypeHandlerInterface
 {
-	public function GetType(): string;
-
 	/**
-	 * @param array<string, mixed> $aQuestion
+	 * @return class-string<DecisionQuestion>
 	 */
-	public function ValidateQuestion(array $aQuestion): void;
+	public function GetQuestionClass(): string;
 
-	/**
-	 * @param array<string, mixed> $aQuestion
-	 */
-	public function ValidateAnswer(array $aQuestion, Answer $oAnswer): void;
+	public function ValidateQuestion(DecisionQuestion $oQuestion): void;
+
+	public function ValidateAnswer(DecisionQuestion $oQuestion, DecisionAnswer $oAnswer): void;
 }

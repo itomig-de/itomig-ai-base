@@ -9,12 +9,10 @@ declare(strict_types=1);
 
 namespace Itomig\iTop\Extension\AIBase\Result\Decision;
 
-use LLPhant\Classification\Answer;
-
 final class DecisionResponse
 {
 	/**
-	 * @param array<array-key, Answer> $aAnswers
+	 * @param array<array-key, DecisionAnswer> $aAnswers Answers, keyed by question ID
 	 * @param array<string, mixed> $aMetadata Optional provider and usage metadata.
 	 */
 	public function __construct(
