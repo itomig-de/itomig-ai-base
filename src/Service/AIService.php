@@ -41,7 +41,7 @@ use LLPhant\Chat\FunctionInfo\FunctionInfo;
 use LLPhant\Chat\Message;
 use MetaModel;
 
-class AIService
+class AIService implements iAIBaseServiceInterface
 {
 	/**
 	 * Absolute upper limit for tool call round-trips to prevent excessive API calls.

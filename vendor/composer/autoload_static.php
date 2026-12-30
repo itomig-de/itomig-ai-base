@@ -13,21 +13,20 @@ class ComposerStaticInitdf7ec70b2d744da1ced5beefd2c76634
         '0e6d7bf4a5811bfa5cf40c5ccd6fae6a' => __DIR__ . '/..' . '/symfony/polyfill-mbstring/bootstrap.php',
         '37a3dc5111fe8f707ab4c132ef1dbc62' => __DIR__ . '/..' . '/guzzlehttp/guzzle/src/functions_include.php',
         '61ba3e92ef91a7a0f1cc260ebd9290e4' => __DIR__ . '/..' . '/openai-php/client/src/OpenAI.php',
-        '9b38cf48e83f5d8f60375221cd213eee' => __DIR__ . '/..' . '/phpstan/phpstan/bootstrap.php',
     );
 
     public static $prefixLengthsPsr4 = array (
-        'Y' => 
+        'Y' =>
         array (
             'Yethee\\Tiktoken\\' => 16,
         ),
-        'S' => 
+        'S' =>
         array (
             'Symfony\\Polyfill\\Php80\\' => 23,
             'Symfony\\Polyfill\\Mbstring\\' => 26,
             'Symfony\\Contracts\\Service\\' => 26,
         ),
-        'P' => 
+        'P' =>
         array (
             'Psr\\Log\\' => 8,
             'Psr\\Http\\Message\\' => 17,
@@ -36,24 +35,24 @@ class ComposerStaticInitdf7ec70b2d744da1ced5beefd2c76634
             'PhpOffice\\PhpWord\\' => 18,
             'PhpOffice\\Math\\' => 15,
         ),
-        'O' => 
+        'O' =>
         array (
             'OpenAI\\' => 7,
         ),
-        'L' => 
+        'L' =>
         array (
             'LLPhant\\' => 8,
         ),
-        'I' => 
+        'I' =>
         array (
             'Itomig\\iTop\\Extension\\AIBase\\' => 29,
         ),
-        'H' => 
+        'H' =>
         array (
             'Http\\Message\\MultipartStream\\' => 29,
             'Http\\Discovery\\' => 15,
         ),
-        'G' => 
+        'G' =>
         array (
             'GuzzleHttp\\Psr7\\' => 16,
             'GuzzleHttp\\Promise\\' => 19,
@@ -62,85 +61,85 @@ class ComposerStaticInitdf7ec70b2d744da1ced5beefd2c76634
     );
 
     public static $prefixDirsPsr4 = array (
-        'Yethee\\Tiktoken\\' => 
+        'Yethee\\Tiktoken\\' =>
         array (
             0 => __DIR__ . '/..' . '/yethee/tiktoken/src',
         ),
-        'Symfony\\Polyfill\\Php80\\' => 
+        'Symfony\\Polyfill\\Php80\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php80',
         ),
-        'Symfony\\Polyfill\\Mbstring\\' => 
+        'Symfony\\Polyfill\\Mbstring\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-mbstring',
         ),
-        'Symfony\\Contracts\\Service\\' => 
+        'Symfony\\Contracts\\Service\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/service-contracts',
         ),
-        'Psr\\Log\\' => 
+        'Psr\\Log\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/log/src',
         ),
-        'Psr\\Http\\Message\\' => 
+        'Psr\\Http\\Message\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-factory/src',
             1 => __DIR__ . '/..' . '/psr/http-message/src',
         ),
-        'Psr\\Http\\Client\\' => 
+        'Psr\\Http\\Client\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-client/src',
         ),
-        'Psr\\Container\\' => 
+        'Psr\\Container\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/container/src',
         ),
-        'PhpOffice\\PhpWord\\' => 
+        'PhpOffice\\PhpWord\\' =>
         array (
             0 => __DIR__ . '/..' . '/phpoffice/phpword/src/PhpWord',
         ),
-        'PhpOffice\\Math\\' => 
+        'PhpOffice\\Math\\' =>
         array (
             0 => __DIR__ . '/..' . '/phpoffice/math/src/Math',
         ),
-        'OpenAI\\' => 
+        'OpenAI\\' =>
         array (
             0 => __DIR__ . '/..' . '/openai-php/client/src',
         ),
-        'LLPhant\\' => 
+        'LLPhant\\' =>
         array (
             0 => __DIR__ . '/..' . '/theodo-group/llphant/src',
         ),
-        'Itomig\\iTop\\Extension\\AIBase\\' => 
+        'Itomig\\iTop\\Extension\\AIBase\\' =>
         array (
             0 => __DIR__ . '/../..' . '/src',
         ),
-        'Http\\Message\\MultipartStream\\' => 
+        'Http\\Message\\MultipartStream\\' =>
         array (
             0 => __DIR__ . '/..' . '/php-http/multipart-stream-builder/src',
         ),
-        'Http\\Discovery\\' => 
+        'Http\\Discovery\\' =>
         array (
             0 => __DIR__ . '/..' . '/php-http/discovery/src',
         ),
-        'GuzzleHttp\\Psr7\\' => 
+        'GuzzleHttp\\Psr7\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/psr7/src',
         ),
-        'GuzzleHttp\\Promise\\' => 
+        'GuzzleHttp\\Promise\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/promises/src',
         ),
-        'GuzzleHttp\\' => 
+        'GuzzleHttp\\' =>
         array (
             0 => __DIR__ . '/..' . '/guzzlehttp/guzzle/src',
         ),
     );
 
     public static $prefixesPsr0 = array (
-        'S' => 
+        'S' =>
         array (
-            'Smalot\\PdfParser\\' => 
+            'Smalot\\PdfParser\\' =>
             array (
                 0 => __DIR__ . '/..' . '/smalot/pdfparser/src',
             ),
@@ -277,6 +276,9 @@ class ComposerStaticInitdf7ec70b2d744da1ced5beefd2c76634
         'Itomig\\iTop\\Extension\\AIBase\\Contracts\\iAIToolProvider' => __DIR__ . '/../..' . '/src/Contracts/iAIToolProvider.php',
         'Itomig\\iTop\\Extension\\AIBase\\Contracts\\iAIVisionEngine' => __DIR__ . '/../..' . '/src/Contracts/iAIVisionEngine.php',
         'Itomig\\iTop\\Extension\\AIBase\\Engine\\AnthropicAIEngine' => __DIR__ . '/../..' . '/src/Engine/AnthropicAIEngine.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Engine\\Decision\\GenericDecisionEngine' => __DIR__ . '/../..' . '/src/Engine/Decision/GenericDecisionEngine.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Engine\\Decision\\JevClassifierDecisionEngine' => __DIR__ . '/../..' . '/src/Engine/Decision/JevClassifierDecisionEngine.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Engine\\Decision\\iAIDecisionEngineInterface' => __DIR__ . '/../..' . '/src/Engine/Decision/iAIDecisionEngineInterface.php',
         'Itomig\\iTop\\Extension\\AIBase\\Engine\\Embedding\\GenericEmbeddingEngine' => __DIR__ . '/../..' . '/src/Engine/Embedding/GenericEmbeddingEngine.php',
         'Itomig\\iTop\\Extension\\AIBase\\Engine\\Embedding\\OpenAICompatibleGenerator' => __DIR__ . '/../..' . '/src/Engine/Embedding/OpenAICompatibleGenerator.php',
         'Itomig\\iTop\\Extension\\AIBase\\Engine\\Embedding\\OpenAIEmbeddingEngine' => __DIR__ . '/../..' . '/src/Engine/Embedding/OpenAIEmbeddingEngine.php',
@@ -300,10 +302,28 @@ class ComposerStaticInitdf7ec70b2d744da1ced5beefd2c76634
         'Itomig\\iTop\\Extension\\AIBase\\Helper\\AIObjectTools' => __DIR__ . '/../..' . '/src/Helper/AIObjectTools.php',
         'Itomig\\iTop\\Extension\\AIBase\\Helper\\AISystemTools' => __DIR__ . '/../..' . '/src/Helper/AISystemTools.php',
         'Itomig\\iTop\\Extension\\AIBase\\Helper\\AIVisionHelper' => __DIR__ . '/../..' . '/src/Helper/AIVisionHelper.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Request\\DecisionRequest' => __DIR__ . '/../..' . '/src/Request/DecisionRequest.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Request\\Decision\\ChoiceQuestion' => __DIR__ . '/../..' . '/src/Request/Decision/ChoiceQuestion.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Request\\Decision\\DecisionQuestion' => __DIR__ . '/../..' . '/src/Request/Decision/DecisionQuestion.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Request\\Decision\\NoulCriteria' => __DIR__ . '/../..' . '/src/Request/Decision/NoulCriteria.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Request\\Decision\\NoulQuestion' => __DIR__ . '/../..' . '/src/Request/Decision/NoulQuestion.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Request\\Decision\\ScoreQuestion' => __DIR__ . '/../..' . '/src/Request/Decision/ScoreQuestion.php',
         'Itomig\\iTop\\Extension\\AIBase\\Result\\AIResult' => __DIR__ . '/../..' . '/src/Result/AIResult.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Result\\Decision\\ChoiceAnswer' => __DIR__ . '/../..' . '/src/Result/Decision/ChoiceAnswer.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Result\\Decision\\DecisionAnswer' => __DIR__ . '/../..' . '/src/Result/Decision/DecisionAnswer.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Result\\Decision\\DecisionResponse' => __DIR__ . '/../..' . '/src/Result/Decision/DecisionResponse.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Result\\Decision\\NoulAnswer' => __DIR__ . '/../..' . '/src/Result/Decision/NoulAnswer.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Result\\Decision\\ScoreAnswer' => __DIR__ . '/../..' . '/src/Result/Decision/ScoreAnswer.php',
         'Itomig\\iTop\\Extension\\AIBase\\Result\\GuardrailVerdict' => __DIR__ . '/../..' . '/src/Result/GuardrailVerdict.php',
         'Itomig\\iTop\\Extension\\AIBase\\Service\\AIService' => __DIR__ . '/../..' . '/src/Service/AIService.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionService' => __DIR__ . '/../..' . '/src/Service/DecisionService.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\AbstractDecisionTypeHandler' => __DIR__ . '/../..' . '/src/Service/DecisionType/AbstractDecisionTypeHandler.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\ChoiceDecisionTypeHandler' => __DIR__ . '/../..' . '/src/Service/DecisionType/ChoiceDecisionTypeHandler.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\NoulDecisionTypeHandler' => __DIR__ . '/../..' . '/src/Service/DecisionType/NoulDecisionTypeHandler.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\ScoreDecisionTypeHandler' => __DIR__ . '/../..' . '/src/Service/DecisionType/ScoreDecisionTypeHandler.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\iAIDecisionTypeHandlerInterface' => __DIR__ . '/../..' . '/src/Service/DecisionType/iAIDecisionTypeHandlerInterface.php',
         'Itomig\\iTop\\Extension\\AIBase\\Service\\EmbeddingService' => __DIR__ . '/../..' . '/src/Service/EmbeddingService.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Service\\iAIBaseServiceInterface' => __DIR__ . '/../..' . '/src/Service/iAIBaseServiceInterface.php',
         'LLPhant\\AIConfig' => __DIR__ . '/..' . '/theodo-group/llphant/src/AIConfig.php',
         'LLPhant\\AnthropicConfig' => __DIR__ . '/..' . '/theodo-group/llphant/src/AnthropicConfig.php',
         'LLPhant\\AtlasCloudConfig' => __DIR__ . '/..' . '/theodo-group/llphant/src/AtlasCloudConfig.php',
