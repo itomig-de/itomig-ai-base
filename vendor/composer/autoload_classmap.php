@@ -176,6 +176,7 @@ return array(
     'Itomig\\iTop\\Extension\\AIBase\\Result\\GuardrailVerdict' => $baseDir . '/src/Result/GuardrailVerdict.php',
     'Itomig\\iTop\\Extension\\AIBase\\Service\\AIService' => $baseDir . '/src/Service/AIService.php',
     'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionService' => $baseDir . '/src/Service/DecisionService.php',
+    'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\AbstractDecisionTypeHandler' => $baseDir . '/src/Service/DecisionType/AbstractDecisionTypeHandler.php',
     'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\ChoiceDecisionTypeHandler' => $baseDir . '/src/Service/DecisionType/ChoiceDecisionTypeHandler.php',
     'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\NoulDecisionTypeHandler' => $baseDir . '/src/Service/DecisionType/NoulDecisionTypeHandler.php',
     'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\ScoreDecisionTypeHandler' => $baseDir . '/src/Service/DecisionType/ScoreDecisionTypeHandler.php',

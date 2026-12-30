@@ -15,7 +15,7 @@ use Itomig\iTop\Extension\AIBase\Request\Decision\ScoreQuestion;
 use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
 use Itomig\iTop\Extension\AIBase\Result\Decision\ScoreAnswer;
 
-final class ScoreDecisionTypeHandler implements iAIDecisionTypeHandlerInterface
+final class ScoreDecisionTypeHandler extends AbstractDecisionTypeHandler
 {
 	public function GetQuestionClass(): string
 	{
@@ -41,8 +41,22 @@ final class ScoreDecisionTypeHandler implements iAIDecisionTypeHandlerInterface
 
 	public function ValidateAnswer(DecisionQuestion $oQuestion, DecisionAnswer $oAnswer): void
 	{
-		if (!($oAnswer instanceof ScoreAnswer)) {
+		if (!($oQuestion instanceof ScoreQuestion) || !($oAnswer instanceof ScoreAnswer)) {
 			throw new AIResponseException('The decision provider returned an invalid Score answer.');
 		}
+		// Levels are numbered from 0, the score is a position between the first and the last one
+		$this->ValidateRange($oAnswer->fScore, 0.0, count($oQuestion->aCriteria) - 1, 'score');
+
+		if (count($oAnswer->aLegend) !== count($oQuestion->aCriteria)) {
+			throw new AIResponseException('The decision provider returned a legend that does not match the criteria.');
+		}
+		foreach ($oQuestion->aCriteria as $iLevel => $sDescription) {
+			if (($oAnswer->aLegend[$iLevel] ?? null) !== $sDescription) {
+				throw new AIResponseException('The decision provider returned a legend that does not match the criteria.');
+			}
+		}
+
+		$this->ValidateProbabilities($oAnswer->aProbabilities, $oQuestion->aCriteria);
+		$this->ValidateRange($oAnswer->fConfidence, 0.0, 1.0, 'confidence');
 	}
 }

@@ -317,6 +317,7 @@ class ComposerStaticInitdf7ec70b2d744da1ced5beefd2c76634
         'Itomig\\iTop\\Extension\\AIBase\\Result\\GuardrailVerdict' => __DIR__ . '/../..' . '/src/Result/GuardrailVerdict.php',
         'Itomig\\iTop\\Extension\\AIBase\\Service\\AIService' => __DIR__ . '/../..' . '/src/Service/AIService.php',
         'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionService' => __DIR__ . '/../..' . '/src/Service/DecisionService.php',
+        'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\AbstractDecisionTypeHandler' => __DIR__ . '/../..' . '/src/Service/DecisionType/AbstractDecisionTypeHandler.php',
         'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\ChoiceDecisionTypeHandler' => __DIR__ . '/../..' . '/src/Service/DecisionType/ChoiceDecisionTypeHandler.php',
         'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\NoulDecisionTypeHandler' => __DIR__ . '/../..' . '/src/Service/DecisionType/NoulDecisionTypeHandler.php',
         'Itomig\\iTop\\Extension\\AIBase\\Service\\DecisionType\\ScoreDecisionTypeHandler' => __DIR__ . '/../..' . '/src/Service/DecisionType/ScoreDecisionTypeHandler.php',

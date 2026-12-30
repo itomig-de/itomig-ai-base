@@ -15,7 +15,7 @@ use Itomig\iTop\Extension\AIBase\Request\Decision\DecisionQuestion;
 use Itomig\iTop\Extension\AIBase\Result\Decision\ChoiceAnswer;
 use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
 
-final class ChoiceDecisionTypeHandler implements iAIDecisionTypeHandlerInterface
+final class ChoiceDecisionTypeHandler extends AbstractDecisionTypeHandler
 {
 	public function GetQuestionClass(): string
 	{
@@ -40,8 +40,13 @@ final class ChoiceDecisionTypeHandler implements iAIDecisionTypeHandlerInterface
 
 	public function ValidateAnswer(DecisionQuestion $oQuestion, DecisionAnswer $oAnswer): void
 	{
-		if (!($oAnswer instanceof ChoiceAnswer)) {
+		if (!($oQuestion instanceof ChoiceQuestion) || !($oAnswer instanceof ChoiceAnswer)) {
 			throw new AIResponseException('The decision provider returned an invalid Choice answer.');
 		}
+		if (!array_key_exists($oAnswer->sChoice, $oQuestion->aCriteria)) {
+			throw new AIResponseException('The decision provider selected an option that was not requested.');
+		}
+		$this->ValidateProbabilities($oAnswer->aProbabilities, $oQuestion->aCriteria);
+		$this->ValidateRange($oAnswer->fConfidence, 0.0, 1.0, 'confidence');
 	}
 }

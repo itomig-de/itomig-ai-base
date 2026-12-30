@@ -72,7 +72,7 @@ class DecisionIntegrationTest extends ItopTestCase
 			new ChoiceAnswer('billing', ['billing' => 0.5, 'support' => 0.5], 0.8),
 			$oResponse->aAnswers['category']
 		);
-		static::assertEquals(new ScoreAnswer(1.5, ['Low', 'High'], [0.5, 0.5], 0.7), $oResponse->aAnswers['severity']);
+		static::assertEquals(new ScoreAnswer(0.5, ['Low', 'High'], [0.5, 0.5], 0.7), $oResponse->aAnswers['severity']);
 		static::assertSame('127.0.0.1', $oResponse->aMetadata['provider']);
 		static::assertSame('test-model', $oResponse->aMetadata['model']);
 		static::assertSame(['input_tokens' => 12, 'output_tokens' => 3], $oResponse->aMetadata['usage']);
@@ -167,11 +167,19 @@ class DecisionIntegrationTest extends ItopTestCase
 	/**
 	 * @dataProvider InvalidResponseProvider
 	 */
-	public function testInvalidResponsesBecomeResponseExceptions(string $sScenario): void
+	public function testInvalidResponsesBecomeResponseExceptions(string $sScenario, string $sType = 'noul', string $sMessage = ''): void
 	{
+		$oQuestion = match ($sType) {
+			'noul' => new NoulQuestion('i'),
+			'choice' => new ChoiceQuestion('i', ['a' => 'A', 'b' => 'B']),
+			'score' => new ScoreQuestion('i', ['Low', 'High']),
+		};
 		$this->expectException(AIResponseException::class);
+		if ($sMessage !== '') {
+			$this->expectExceptionMessage($sMessage);
+		}
 
-		$this->DecideOneNoul(self::$sServerUrl.'/'.$sScenario);
+		$this->CreateService(self::$sServerUrl.'/'.$sScenario)->Decide(new DecisionRequest('state', ['q' => $oQuestion]));
 	}
 
 	public function InvalidResponseProvider(): array
@@ -183,6 +191,17 @@ class DecisionIntegrationTest extends ItopTestCase
 			'unknown answer type' => ['unknown-type'],
 			'answer for another question' => ['wrong-id'],
 			'answer of another type' => ['wrong-type'],
+			'Noul out of range' => ['noul-out-of-range', 'noul', 'invalid Noul probability'],
+			'Noul not finite' => ['noul-not-finite', 'noul', 'invalid Noul probability'],
+			'option not requested' => ['choice-not-requested', 'choice', 'not requested'],
+			'missing option probability' => ['choice-missing-probability', 'choice', 'do not match'],
+			'probabilities of other options' => ['choice-other-options', 'choice', 'do not match'],
+			'non numeric probability' => ['choice-text-probability', 'choice', 'invalid probability'],
+			'Choice confidence out of range' => ['choice-bad-confidence', 'choice', 'invalid confidence'],
+			'score above the last level' => ['score-out-of-range', 'score', 'invalid score'],
+			'legend not matching levels' => ['score-wrong-legend', 'score', 'legend'],
+			'level probability out of range' => ['score-bad-probability', 'score', 'invalid probability'],
+			'Score confidence out of range' => ['score-bad-confidence', 'score', 'invalid confidence'],
 		];
 	}
 

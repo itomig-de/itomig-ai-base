@@ -29,6 +29,28 @@ $aRawBodies = [
 	'wrong-id' => '{"answers":{"other":{"type":"noul","noul":0.5}}}',
 	'wrong-type' => '{"answers":{"q":{"type":"choice","choice":"a","probabilities":{"a":1},"confidence":1}}}',
 ];
+// Each of these has a single semantic flaw in an otherwise valid answer to question "q"
+$aNoul = ['type' => 'noul', 'noul' => 0.5];
+$aChoice = ['type' => 'choice', 'choice' => 'a', 'probabilities' => ['a' => 0.7, 'b' => 0.3], 'confidence' => 0.4];
+$aScore = ['type' => 'score', 'score' => 0.3, 'legend' => ['Low', 'High'], 'probabilities' => [0.7, 0.3], 'confidence' => 0.4];
+$aInvalidAnswers = [
+	'noul-out-of-range' => ['noul' => 1.2] + $aNoul,
+	'choice-not-requested' => ['choice' => 'c'] + $aChoice,
+	'choice-missing-probability' => ['probabilities' => ['a' => 1]] + $aChoice,
+	'choice-other-options' => ['probabilities' => ['a' => 0.7, 'c' => 0.3]] + $aChoice,
+	'choice-text-probability' => ['probabilities' => ['a' => '0.7', 'b' => 0.3]] + $aChoice,
+	'choice-bad-confidence' => ['confidence' => 1.5] + $aChoice,
+	'score-out-of-range' => ['score' => 1.2] + $aScore,
+	'score-wrong-legend' => ['legend' => ['High', 'Low']] + $aScore,
+	'score-bad-probability' => ['probabilities' => [1.2, -0.2]] + $aScore,
+	'score-bad-confidence' => ['confidence' => -0.1] + $aScore,
+];
+foreach ($aInvalidAnswers as $sName => $aAnswer) {
+	$aRawBodies[$sName] = json_encode(['answers' => ['q' => $aAnswer]]);
+}
+// Overflows to INF when decoded, which json_encode cannot produce
+$aRawBodies['noul-not-finite'] = '{"answers":{"q":{"type":"noul","noul":1e999}}}';
+
 header('Content-Type: application/json');
 if (isset($aRawBodies[$sScenario])) {
 	echo $aRawBodies[$sScenario];
@@ -44,14 +66,14 @@ foreach ($aRequest['body']['questions'] as $sId => $aQuestion) {
 		'choice' => [
 			'type' => 'choice',
 			'choice' => array_key_first($aQuestion['criteria']),
-			'probabilities' => array_fill_keys(array_keys($aQuestion['criteria']), 0.5),
+			'probabilities' => array_fill_keys(array_keys($aQuestion['criteria']), 1 / count($aQuestion['criteria'])),
 			'confidence' => 0.8,
 		],
 		'score' => [
 			'type' => 'score',
-			'score' => 1.5,
+			'score' => (count($aQuestion['criteria']) - 1) / 2,
 			'legend' => $aQuestion['criteria'],
-			'probabilities' => array_fill(0, count($aQuestion['criteria']), 0.5),
+			'probabilities' => array_fill(0, count($aQuestion['criteria']), 1 / count($aQuestion['criteria'])),
 			'confidence' => 0.7,
 		],
 	};

@@ -388,7 +388,7 @@ Unlike the chat engines, embedding engines are **not** discovered via `Interface
   | `ChoiceQuestion` | 1 to 255 descriptions, keyed by option name | `ChoiceAnswer` | `$sChoice`, `$aProbabilities`, `$fConfidence` |
   | `ScoreQuestion` | 1 to 10 ordered level descriptions | `ScoreAnswer` | `$fScore`, `$aLegend`, `$aProbabilities`, `$fConfidence` |
 
-  Provider metadata, including token usage, is in `DecisionResponse::$aMetadata`. Only the answer class is checked against the question class, not the answer values. `DecideNoul()`, `DecideChoice()` and `DecideScore()` take a request and a question ID and return that single answer.
+  Provider metadata, including token usage, is in `DecisionResponse::$aMetadata`. Answers that break the provider contract raise `AIResponseException`: the class must match the question; probabilities and confidence must be finite numbers from 0 to 1; a Choice must select a requested option; a Score must lie between 0 and the last level (fractions allowed), with a legend matching the requested levels. Choice and Score probabilities must cover exactly the requested options or levels. The provider's calculations (probability sum, selected option, score, confidence) are not checked. `DecideNoul()`, `DecideChoice()` and `DecideScore()` take a request and a question ID and return that single answer.
 
 Example:
 

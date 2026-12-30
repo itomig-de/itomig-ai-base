@@ -15,7 +15,7 @@ use Itomig\iTop\Extension\AIBase\Request\Decision\NoulQuestion;
 use Itomig\iTop\Extension\AIBase\Result\Decision\DecisionAnswer;
 use Itomig\iTop\Extension\AIBase\Result\Decision\NoulAnswer;
 
-final class NoulDecisionTypeHandler implements iAIDecisionTypeHandlerInterface
+final class NoulDecisionTypeHandler extends AbstractDecisionTypeHandler
 {
 	public function GetQuestionClass(): string
 	{
@@ -32,5 +32,6 @@ final class NoulDecisionTypeHandler implements iAIDecisionTypeHandlerInterface
 		if (!($oAnswer instanceof NoulAnswer)) {
 			throw new AIResponseException('The decision provider returned an invalid Noul answer.');
 		}
+		$this->ValidateRange($oAnswer->fProbability, 0.0, 1.0, 'Noul probability');
 	}
 }
